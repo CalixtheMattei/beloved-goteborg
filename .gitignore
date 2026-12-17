@@ -1,0 +1,31 @@
+# Credentials and machine-specific settings
+.env
+.env.*
+!.env.example
+*.env
+*.pem
+*.p12
+*.pfx
+*.key
+*.crt
+*.cer
+*.secrets
+secrets/
+credentials/
+credentials.json
+*.token
+.ssh/
+.openai/
+.wrangler/
+.sites-checkout/
+# Tools and local caches
+.DS_Store
+.vscode/
+.idea/
+node_modules/
+coverage/
+*.log
+*.tmp
+*.swp
+.cache/
+tmp/
