@@ -1,0 +1,77 @@
+#gbg-trips {
+  box-sizing:border-box; position:fixed; inset:0; margin:auto; padding:0;
+  background:#101c2b; color:#f2f7fc; color-scheme:dark; text-align:left;
+  width:min(450px,94vw); max-width:none; max-height:89vh; max-height:89dvh;
+  overflow:auto; overscroll-behavior:contain; border:1px solid #435368;
+  border-radius:21px; box-shadow:0 12px 64px #01081777; font:500 15px/1.45 system-ui,sans-serif;
+  --gold:#ffda84; --muted:#b2c5d8; --line:#36495d; --tile:#1c2d42;
+}
+#gbg-trips::backdrop {background:#06132288; backdrop-filter:blur(3px)}
+#gbg-trips * {box-sizing:border-box; letter-spacing:normal}
+#gbg-trips [hidden] {display:none!important}
+#gbg-trips .gt-head {
+  position:sticky; top:0; left:auto; right:auto; z-index:2; width:auto; height:auto;
+  display:flex; align-items:center; justify-content:space-between; gap:9px;
+  padding:13px 17px; border:0; border-bottom:1px solid #36495d; border-radius:0;
+  background:#101c2b; box-shadow:none; transform:none; pointer-events:auto;
+}
+#gbg-trips h2, #gbg-trips h3 {margin:0; font-size:21px; line-height:1.24; font-weight:710; color:inherit; text-wrap:balance}
+#gbg-trips h2 {flex:1; outline:none}
+#gbg-trips h3 {font-size:19px; margin:9px 0 15px}
+#gbg-trips .gt-body {padding:17px 19px 21px}
+#gbg-trips p {font:inherit; color:inherit; margin:12px 0}
+#gbg-trips .gt-body>p:first-child {margin-top:0}
+#gbg-trips a {color:#8ed8ff; text-decoration:underline; text-underline-offset:3px}
+#gbg-trips b {font-weight:680; color:inherit; font-size:inherit}
+#gbg-trips small {display:block; font-size:13px; font-weight:500; color:var(--muted); line-height:1.38; margin:2px 0 0}
+#gbg-trips button {
+  position:static; display:inline-flex; justify-content:center; align-items:center;
+  gap:10px; height:auto; min-height:43px; padding:10px 13px; margin:0;
+  color:inherit; background:var(--tile); border-radius:12px; border:1px solid var(--line);
+  cursor:pointer; font:620 14px/1.35 system-ui,sans-serif; text-transform:none;
+  white-space:normal; overflow-wrap:anywhere; box-shadow:none; transform:none;
+  min-width:0; max-width:100%; transition:background .15s, border-color .15s;
+}
+#gbg-trips :is(button,a,canvas,input):focus-visible {outline:3px solid #8ccfff; outline-offset:2px; scroll-margin-top:82px}
+#gbg-trips button:disabled {opacity:.72; cursor:default}
+#gbg-trips button:hover:enabled {border-color:#9bbde0; background:#253e56}
+#gbg-trips button.gt-icon {padding:0; width:38px; min-height:38px; border-radius:50%}
+#gbg-trips button.gt-main {color:#182234; background:var(--gold); border-color:var(--gold)}
+#gbg-trips button.gt-main:hover {background:#ffe5a7}
+#gbg-trips .gt-list {display:grid; grid-template-columns:minmax(0,1fr); gap:8px}
+#gbg-trips .gt-choice, #gbg-trips .gt-answer {justify-content:flex-start; text-align:left; width:100%; font-size:15px; padding:12px}
+#gbg-trips .gt-body>.gt-choice {margin-bottom:8px}
+#gbg-trips .gt-choice span:not(.gt-symbol) {min-width:0; flex:1}
+#gbg-trips .gt-choice>b:last-child {color:var(--gold); font-size:13px; text-align:right}
+#gbg-trips .gt-symbol {color:var(--gold); display:grid; place-items:center; width:33px; flex-shrink:0}
+#gbg-trips svg {display:block; flex:none; width:22px; height:22px; color:inherit}
+#gbg-trips .gt-summary, #gbg-trips .gt-actions, #gbg-trips .gt-caption {display:flex; align-items:center; justify-content:space-between; gap:8px}
+#gbg-trips .gt-summary {margin:0 0 17px}
+#gbg-trips .gt-stat {flex:1; text-align:center; font-size:20px; font-variant-numeric:tabular-nums; color:var(--gold)}
+#gbg-trips .gt-stat+.gt-stat {border-left:1px solid var(--line)}
+#gbg-trips .gt-actions {margin-top:15px; flex-wrap:wrap}
+#gbg-trips .gt-actions button {flex:1 1 124px}
+#gbg-trips .gt-foot {margin-top:14px; text-align:center; font-size:12px}
+#gbg-trips .gt-caption {color:var(--muted); font-size:13px; margin-bottom:10px}
+#gbg-trips .gt-photo {position:relative; border-radius:12px; overflow:hidden}
+#gbg-trips .gt-photo small {position:absolute; bottom:0; right:0; font-size:10px; padding:2px 6px; background:#0b1522de; color:#fff; border-top-left-radius:5px}
+#gbg-trips canvas {display:block; position:static; inset:auto; width:100%; height:auto; pointer-events:auto; border-radius:11px; outline-offset:2px}
+#gbg-trips .gt-map {cursor:crosshair; border:1px solid var(--line)}
+#gbg-trips .gt-place {margin:16px 0 7px; color:var(--gold); font-weight:700; font-size:14px}
+#gbg-trips button.gt-right {color:#b4f8d5; border-color:#4bc593; background:#194536; opacity:1}
+#gbg-trips button.gt-wrong {color:#ffc5c5; border-color:#e58584; background:#492c38; opacity:1}
+#gbg-trips .gt-result {font-size:36px; font-weight:730; line-height:1.15; color:var(--gold); font-variant-numeric:tabular-nums}
+#gbg-trips .gt-tabs, #gbg-trips .gt-stamps {display:grid; gap:7px; grid-template-columns:repeat(2,minmax(0,1fr)); margin-bottom:13px}
+#gbg-trips .gt-active {border-color:var(--gold); color:var(--gold)}
+#gbg-trips .gt-collected, #gbg-trips .gt-stamps>span {display:flex; align-items:center; justify-content:center; padding:8px 6px; gap:4px; min-height:43px; font-size:12px; border-radius:10px}
+#gbg-trips .gt-collected {border-color:#917e53; color:var(--gold)}
+#gbg-trips .gt-stamps>span {color:var(--muted); border:1px dashed var(--line)}
+#gbg-trips .gt-stamps svg {width:17px; height:17px}
+#gbg-trips progress {display:block; width:100%; height:12px; accent-color:var(--gold)}
+#gbg-trips input {width:100%; margin-top:10px; border-radius:7px; border:1px solid var(--line); padding:8px; background:var(--tile); color:#fff; font:inherit}
+@media (max-width:390px) {
+  #gbg-trips .gt-body {padding:13px}
+  #gbg-trips .gt-head {padding:10px 13px}
+  #gbg-trips .gt-stat small {font-size:12px}
+  #gbg-trips .gt-choice {padding:10px; gap:7px}
+}
