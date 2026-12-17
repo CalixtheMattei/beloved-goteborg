@@ -397,15 +397,15 @@ async function connect(){
   const res=await fetch('/api/positions',{cache:'no-store',signal:AbortSignal.timeout(20000)});
   if(!res.headers.get('content-type')?.includes('application/json'))throw Error('This edition has no linked API server. Simulation is active.');
   const data=await res.json();
-  if(!data.configured)throw Error('No Västtrafik app credentials configured.');
+  if(!data.configured){location.href='/setup';return}
   if(!res.ok||!Array.isArray(data.positions)||!Number.isFinite(data.asOf)||Math.abs(Date.now()-data.asOf)>60000)throw Error('The provider has no fresh estimates.');
   const first=!live;applyReports(data);if(first){toast('Västtrafik estimates · '+vehicles.length+' vehicles');clearInterval(feedTimer);feedTimer=setInterval(connect,20000)}
  }catch(e){if(!live)toast(e.message);else if(Date.now()-lastFeed.asOf>60000)useSimulation('Estimates expired · Simulation restored')}
  finally{feedBusy=false}
 }
 function feedDialog(){
- const status=live?vehicles.length+' estimates fetched at '+new Date(lastFeed.asOf).toLocaleTimeString()+'. '+(lastFeed.unavailableModes.length?'Unavailable modes include '+lastFeed.unavailableModes.join(', ')+'. ':'')+(lastFeed.truncatedModes.length?'Results capped for '+lastFeed.truncatedModes.join(', ')+'.':''):'The positions, speeds and clock are simulated. The hosted map has no linked Västtrafik account.';
- dialog('Vehicle data','<p>'+status+'</p><p>Västtrafik estimates locations between reported stops. These positions can differ from on-board GPS. The companion server needs a registered <a href="https://developer.vasttrafik.se/apis/13/v4" target="_blank" rel="noopener">Planera Resa v4</a> application.</p><button class="cta" id="linkFeed">'+(live?'Return to simulation':'Check API connection')+'</button>');
+ const status=live?vehicles.length+' estimates fetched at '+new Date(lastFeed.asOf).toLocaleTimeString()+'. '+(lastFeed.unavailableModes.length?'Unavailable modes include '+lastFeed.unavailableModes.join(', ')+'. ':'')+(lastFeed.truncatedModes.length?'Results capped for '+lastFeed.truncatedModes.join(', ')+'.':''):'The positions, speeds and clock are simulated. You can switch to Västtrafik estimates when the local server is configured.';
+ dialog('Vehicle data','<p>'+status+'</p><p>Västtrafik estimates locations between reported stops. These positions can differ from on-board GPS. The companion server needs a registered <a href="https://developer.vasttrafik.se/apis/13/v4" target="_blank" rel="noopener">Planera Resa v4</a> application.</p><button class="cta" id="linkFeed">'+(live?'Return to simulation':'Use Västtrafik estimates')+'</button>');
  click('linkFeed',()=>{$('dialog').close();if(live)useSimulation();else connect()})
 }
 function describe(v){return v&&{id:v.id,line:v.l.n,type:v.l.k,destination:target(v),x:v.obj.position.x,z:v.obj.position.z,speed:v.stop?0:v.velocity,stop:v.stop?v.station:next(v)?.[1]||'',distance:v.odometer,source:v.report?'live':'simulation'}}
@@ -456,6 +456,9 @@ function initializeTrips(data){
  }else if(p)watchStop(p);
  if(q.has('flyover')){if(['night','day'].includes(q.get('flyover'))&&night!==(q.get('flyover')==='night'))$('night').click();flyover()}
  if(q.get('source')==='operator')connect();
+ else if(q.get('source')!=='simulation'&&!q.has('line')&&!q.has('activity')&&!q.has('flyover')&&location.protocol!=='file:'){
+  fetch('/api/config',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(cfg=>{if(cfg?.configured&&mode==='map'&&!live)connect()}).catch(()=>{})
+ }
  if(q.get('view')==='passenger'&&selected)$('passenger').click();
  if(q.get('view')==='side'&&selected)$('seat').click();
  if(q.get('activity')==='quiz')trips.open('quiz')

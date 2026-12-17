@@ -3,7 +3,7 @@
 // Run "node server.mjs", then visit http://127.0.0.1:8787/. No npm packages needed.
 // Västtrafik returns operator estimates, not direct GPS readings. See §§6.2.3 and 9:
 // https://github.com/vasttrafik/api-pr-docs/blob/main/docs/REST.md
-import {createServer} from 'node:http';
+
 import {createHash} from 'node:crypto';
 import {readFile,realpath} from 'node:fs/promises';
 import {resolve,sep,extname} from 'node:path';
@@ -156,6 +156,7 @@ export function createHandler({dist=resolve(HERE,'dist'),feed=createFeed()}={}){
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const port=Number(process.env.PORT||8787);
   if(!Number.isInteger(port)||port<1||port>65535)throw Error('Set PORT to 1–65535');
-  const server=createServer(createHandler());
+  const {localApp}=await import('./setup.mjs');
+  const server=localApp({port,createFeed,createHandler,file:process.env.GBG_ENV_FILE||undefined});
   server.listen(port,'127.0.0.1',()=>console.log('Göteborg in Motion · http://127.0.0.1:'+port+'/'));
 }

@@ -123,3 +123,63 @@ test('serve only local files inside dist, no parent, dotfile, symlink, or untrus
   assert.equal((await request(h,'/api/positions',{headers:{origin:'https://untrusted.example'}})).status,403);
   assert.equal((await request(h,'/api/positions',{method:'POST'})).status,405);
 });
+
+import {localApp} from './setup.mjs';
+import {Readable} from 'node:stream';
+import {stat} from 'node:fs/promises';
+const local='http://127.0.0.1:8787';
+async function http(app,path,payload,extra={}){
+ const req=Readable.from(payload?[JSON.stringify(payload)]:[]);
+ Object.assign(req,{method:payload?'POST':'GET',url:path,socket:{remoteAddress:'127.0.0.1'},
+  headers:{host:'127.0.0.1:8787',origin:local,'content-type':'application/json',...extra}});
+ const result={};
+ const res={setHeader(){},writeHead(s){result.status=s},end(body){result.body=body?.toString()}};
+ await app.listeners('request')[0](req,res);
+ return result
+}
+async function configFixture(t){
+ const root=await mkdtemp(join(tmpdir(),'gbg-setup-'));
+ t.after(()=>rm(root,{recursive:true,force:true}));
+ const file=join(root,'.env.vasttrafik');
+ const start=(environment={})=>localApp({port:8787,environment,file,createHandler,
+  createFeed:({env:pair})=>async()=>pair.VASTTRAFIK_CLIENT_ID===env.VASTTRAFIK_CLIENT_ID&&pair.VASTTRAFIK_CLIENT_SECRET===env.VASTTRAFIK_CLIENT_SECRET?
+   {configured:true,positions:[{type:'tram'}],unavailableModes:[]}:{error:'provider_unavailable',configured:true}});
+ const app=start();
+ const page=await http(app,'/setup');
+ assert.match(page.body,/Save and open map/);
+ assert.match(page.body,/location.replace\('\/'\)/);
+ const headers={'x-setup':page.body.match(/'X-Setup':'([a-f0-9]+)'/)[1]};
+ return {app,file,start,headers}
+}
+const pair={client:env.VASTTRAFIK_CLIENT_ID,secret:env.VASTTRAFIK_CLIENT_SECRET};
+test('setup saves owner-only settings, uses them immediately and restores them on restart',async t=>{
+ const {app,file,start,headers}=await configFixture(t);
+ const saved=await http(app,'/connect',pair,headers);
+ assert.equal(saved.status,200);assert.deepEqual(JSON.parse(saved.body),{ok:true});
+ assert.equal((await stat(file)).mode&0o777,0o600);
+ for(const instance of [app,start()]){
+  const config=await http(instance,'/api/config');
+  assert.equal(JSON.parse(config.body).configured,true);
+  assert.doesNotMatch(config.body,/test-id|fixture-secret/);
+  const pos=await http(instance,'/api/positions');
+  assert.equal(JSON.parse(pos.body).positions[0].type,'tram');
+  assert.equal((await http(instance,'/.env.vasttrafik')).status,404)
+ }
+ assert.equal((await http(app,'/connect',pair,headers)).status,409);
+ assert.equal((await http(app,'/connect',{...pair,secret:'bad',replace:true},headers)).status,502);
+ assert.equal((await http(start(),'/api/positions')).status,200)
+});
+test('setup refuses foreign origins, missing proof, invalid credentials and environment overrides',async t=>{
+ const {app,file,start,headers}=await configFixture(t);
+ assert.equal((await http(app,'/connect',pair,{})).status,403);
+ assert.equal((await http(app,'/connect',pair,{...headers,origin:'https://example.org'})).status,403);
+ assert.equal((await http(app,'/connect',{...pair,secret:'invalid'},headers)).status,502);
+ assert.equal((await http(app,'/connect',{...pair,secret:'bad\nvalue'},headers)).status,400);
+ await assert.rejects(stat(file),{code:'ENOENT'});
+ const fromEnv=start(env);
+ assert.equal(JSON.parse((await http(fromEnv,'/api/config')).body).source,'environment');
+ const page=await http(fromEnv,'/setup');
+ const proof=page.body.match(/'X-Setup':'([a-f0-9]+)'/)[1];
+ assert.equal((await http(fromEnv,'/connect',pair,{'x-setup':proof})).status,409);
+ assert.doesNotMatch(page.body,/test-id|fixture-secret/)
+});

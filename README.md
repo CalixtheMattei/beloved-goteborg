@@ -1,6 +1,14 @@
 # Göteborg in Motion
 
-Open the separate standalone HTML for an offline simulation. For the source edition, run `node server.mjs` with Node 22 or newer and visit http://127.0.0.1:8787/. No npm packages are needed. Run `node --test test.mjs` for the API companion tests, which use mock responses.
+Explore Göteborg’s tram, bus and ferry routes in a 3D city model. Use **Node 22 or newer** and a WebGL 2 browser. There are no package dependencies.
+
+```sh
+node server.mjs
+```
+
+Open [the map](http://127.0.0.1:8787/) or [set up Västtrafik](http://127.0.0.1:8787/setup). Paste your Client ID and Secret once and choose **Save and open map**. When Västtrafik accepts them the server switches to the operator feed and opens the map. The next launch loads the saved configuration automatically. The clock menu lets you return to simulation. Historical line 10 always uses simulation.
+
+Run `node --test test.mjs` to test the integration against synthetic responses. No credentials are required.
 
 ## Places to start
 
@@ -13,9 +21,11 @@ Open the separate standalone HTML for an offline simulation. For the source edit
 
 Use the [developer portal](https://developer.vasttrafik.se/guides/get-started) to create a personal login, register an application and subscribe to [Planera Resa v4](https://developer.vasttrafik.se/apis/13/v4). Follow Västtrafik’s applicable usage and attribution terms. Set VASTTRAFIK_CLIENT_ID and VASTTRAFIK_CLIENT_SECRET in the server process environment using a secret manager. Never enter them into a URL, browser bundle, public source file or chat.
 
-Start the server and click the Simulation clock, then Check API connection. The optional query ?source=operator also attempts a connection. Local server access is restricted to loopback. Hosted Sites and offline copies use simulation. To provide the feed on a remote site, the host needs a server-side implementation of /api/positions on the same origin and the two runtime secrets. The downloadable Node companion implements that interface. Do not expose the loopback server directly to the Internet.
+The local setup page writes a plaintext, owner-only file named `.env.vasttrafik` next to the server. It is ignored by Git. Set `GBG_ENV_FILE` to put it in a different private directory outside the web root. This file only contains the two credential fields and is replaced when you save a new pair. Keep it out of archives and cloud sync. You can instead set both environment variables before launching the server. These take precedence and disable form updates.
 
-The companion calls the OAuth token endpoint, caches a token in memory and requests tram, bus and ferry separately. Every 20 seconds the map refreshes estimates. At most 200 results per mode are requested for the map area. Data older than 60 seconds is dropped and the app returns to simulation. Missing modes and capped responses are listed in Vehicle data. These are [Västtrafik’s interpolated estimates](https://github.com/vasttrafik/api-pr-docs/blob/main/docs/REST.md#9-tjänst-för-fordonspositionering). They do not measure continuous GPS. Age is measured from the fetch. Speed is derived from successive positions, and matched stop order and bearing are local approximations. No real credentials were available during development. For actual departures and service status, use Västtrafik.
+The setup page and server listen on IPv4 loopback only. Keep the setup form private. For a hosted deployment, supply the two values through server-side secrets and serve only the public assets and read-only feed endpoints. The offline copy uses simulation. No tracked files contain operational credentials.
+
+The companion calls the OAuth token endpoint, caches a token in memory and requests tram, bus and ferry separately. Every 20 seconds the map refreshes estimates. At most 200 results per mode are requested for the map area. Data older than 60 seconds is dropped and the app returns to simulation. Missing modes and capped responses are listed in Vehicle data. These are [Västtrafik’s interpolated estimates](https://github.com/vasttrafik/api-pr-docs/blob/main/docs/REST.md#9-tjänst-för-fordonspositionering). They do not measure continuous GPS. Age is measured from the fetch. Speed is derived from successive positions, and matched stop order and bearing are local approximations. For actual departures and service status, use Västtrafik.
 
 ## City and credits
 
