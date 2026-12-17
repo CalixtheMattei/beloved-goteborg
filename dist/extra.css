@@ -36,3 +36,12 @@ body.folded #top{opacity:.9}.next{margin:13px 0}
 #unfold{left:var(--edge);top:var(--edge);transform:none;bottom:auto}
 @media(min-width:641px) and (max-width:760px){#playback{right:80px}}
 @media(max-width:375px){header strong{font-size:.92rem}.logo{width:26px;height:29px}header{gap:4px}#night{width:24px}.clock small{font-size:.69rem}#top{gap:3px}}
+
+/* Beloved Göteborg */
+header strong{white-space:nowrap}
+@media(max-width:740px){
+ header strong{font-size:1.04rem;line-height:1.02;letter-spacing:-.45px}
+ header strong span{display:block;font-size:.73rem;font-weight:650;letter-spacing:.03em;color:#a8cdff;margin-bottom:2px}
+ header .tag{display:none}
+}
+@media(max-width:365px){header .logo{display:none}header strong{font-size:.96rem}header strong span{font-size:.66rem}}

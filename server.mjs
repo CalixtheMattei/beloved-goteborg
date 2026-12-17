@@ -158,5 +158,5 @@ if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
   if(!Number.isInteger(port)||port<1||port>65535)throw Error('Set PORT to 1–65535');
   const {localApp}=await import('./setup.mjs');
   const server=localApp({port,createFeed,createHandler,file:process.env.GBG_ENV_FILE||undefined});
-  server.listen(port,'127.0.0.1',()=>console.log('Göteborg in Motion · http://127.0.0.1:'+port+'/'));
+  server.listen(port,'127.0.0.1',()=>console.log('Beloved Göteborg · http://127.0.0.1:'+port+'/'));
 }

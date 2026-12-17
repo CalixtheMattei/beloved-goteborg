@@ -1,4 +1,6 @@
-# Göteborg in Motion
+# Beloved Göteborg
+
+[Explore the live map](https://goteborg.calixthemattei.com/) · [Ride historic line 10 from Guldheden](https://goteborg.calixthemattei.com/?line=10H&from=Guldheden) · [Play the city quiz](https://goteborg.calixthemattei.com/?activity=quiz)
 
 Explore Göteborg’s tram, bus and ferry routes in a 3D city model. Use **Node 22 or newer** and a WebGL 2 browser. There are no package dependencies.
 

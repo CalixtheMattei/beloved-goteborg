@@ -1,4 +1,4 @@
-/** Original activities for the Göteborg in Motion map. All progress stays in this browser. */
+/** Original activities for the Beloved Göteborg map. All progress stays in this browser. */
 export function initActivities(api) {
  const places=[
   ['Göteborgsoperan',-223,-523,'Which nearby feature helped inspire the opera house’s design?','The harbour','The football stadium','The botanical garden','Jan Izikowitz drew on both the harbour and the world of opera for this waterfront building.','the-goteborg-opera'],
@@ -256,7 +256,7 @@ export function initActivities(api) {
   let c=by('card').getContext('2d');
   function text(s,x,y,size,weight=600,colour='#15283c',max=900){c.fillStyle=colour;c.font=weight+' '+size+'px DM, sans-serif';c.fillText(String(s),x,y,max)}
   c.fillStyle='#ffdc87';c.fillRect(0,0,1000,640);
-  text('GÖTEBORG   /   IN MOTION',48,72,37,850);text(t.day,744,70,34,600);
+  text('BELOVED GÖTEBORG',48,72,37,850);text(t.day,744,70,34,600);
   c.fillStyle='#295580';c.fillRect(0,112,1000,199);c.fillStyle='#f9c978';c.beginPath();c.arc(757,193,52,0,Math.PI*2);c.fill();
   c.fillStyle='#142c47';const rng=seeded(t.ref);
   for(let i=0;i<40;i++){const h=20+rng()*60;c.fillRect(i*26,287-h,25,h)}
