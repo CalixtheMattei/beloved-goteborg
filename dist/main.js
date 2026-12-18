@@ -1,18 +1,19 @@
+import {stepSimulation,stopIndex,normal,originIndex,measure,projectReport,nextStop as next,arrivals,isNight,stockholmTime,setFix,stepFix,POLL_SECONDS} from './transit.js';
 import {initCabin} from './cabin.js';
 let cabin,seatType='';
 import {initActivities} from './activities.js';
 import {openOverview} from './overview.js';
 import * as T from './three.js';
 import {world,V,vehicle,groundAt} from './world.js';
-import {street} from './street.js';
+import {streetNetwork} from './street.js';
 import {art,icon} from './art.js';
 const $=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)],click=(id,fn)=>$(id).onclick=fn;
 all('[data-i]').forEach(e=>e.insertAdjacentHTML('afterbegin',icon(e.dataset.i)));
-const clamp=(x,a,b)=>Math.max(a,Math.min(x,b)),rad=Math.PI/180;
+const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 const palette={1:'#f5f7fb',2:'#f3cc34',3:'#2266c9',4:'#328149',5:'#c52b47',6:'#ed8326',7:'#865bbd',8:'#7c5039',9:'#2babb4','10H':'#b2dc65',10:'#a1d953',11:'#1372f1',12:'#7654bf',13:'#eb718a',286:'#087d9a'};
 const nameOf={tram:'Tram',bus:'Bus',ferry:'Ferry'};
 const layers={tram:true,bus:true,ferry:true,places:true,route:true};
-let rideStreet;let dt=0,sim=14*3600+30*60,paused=false,night=false,speed=1,selected,mode='map',renderer,cam,scene,light,route,lines,vehicles=[],labels=[],yaw=-.51,pitch=.76,zoom=970,focus=new V(-177,0,-94),heading=0,rideDistance=95;
+let streets;let dt=0,sim=Date.now(),paused=false,night=false,speed=1,selected,mode='map',renderer,cam,scene,light,route,lines,vehicles=[],labels=[],yaw=-.51,pitch=.76,zoom=970,focus=new V(-177,0,-94),heading=0,rideDistance=95;
 const el=$('city'),pinbox=$('pins');
 function position(l,d){
  const a=l.p,b=l.dist;let lo=0,hi=b.length-1;
@@ -24,44 +25,54 @@ function position(l,d){
 function color(l){return palette[l.n]||'#1b496a'}
 function ink(l){return ['1','2','10','10H'].includes(l.n)?'#172943':'white'}
 function target(v){return v.report?.destination||v.l.d[v.dir===1?0:1]}
-function next(v){if(v.report&&!v.matched)return;return (v.dir===1?v.l.s:[...v.l.s].reverse()).find(s=>(s[0]-v.d)*v.dir>.8)}
+let network,manualLight=pref('night',null),lastMinute=-1,filter='all';
+function drawArt(){
+ if(selected)$('illustration').innerHTML=art(selected.l.k,escapeHTML(selected.l.n==='10H'?'10':selected.l.n),night)
+}
+function updateLight(force=false){
+ const value=manualLight??isNight(new Date(live?Date.now():sim));
+ if(!force&&night===value)return;
+ night=value;light(night);document.body.classList.toggle('night',night);
+ $('night').innerHTML=icon(night?'moon':'sun');
+ $('night').title=$('night').ariaLabel='Switch to '+(night?'day':'night')+(manualLight==null?' · Automatic':' · Manual');
+ scene.background.set(night?0x182a4e:0xd9e8ef);scene.fog.color.copy(scene.background);drawArt()
+}
 function buildVehicles(){
  for(const k of ['bus','tram','ferry'])bodies[k]=vehicle(k);
  const starts={11:3010,1:3480,3:3170,4:2630,5:3030,6:715,7:3580,8:4150,9:4880,2:3990,10:2830,12:3900,13:2340,286:348,60:2020,25:1500,17:1540,18:3130};
  for(let l of lines){
-  l.dist=[0];for(let j=1;j<l.p.length;j++){const [x,z]=l.p[j],[a,b]=l.p[j-1];l.dist.push(l.dist[j-1]+Math.hypot(x-a,z-b))}
-  l.len=l.dist.at(-1);l.s=l.s.map(([d,n])=>[Math.min(d,l.len),n]);l.s.at(-1)[0]=l.len;
-  const count=l.n==='10H'?1:l.k==='ferry'?2:Math.min(7,Math.max(3,Math.ceil(l.len/3250)));
+  measure(l);l.s=l.s.map(([d,n])=>[Math.min(d,l.len),n]);l.s.at(-1)[0]=l.len;
+  const count=l.segment||l.n==='10H'?1:l.k==='ferry'?2:Math.min(7,Math.max(3,Math.ceil(l.len/3250)));
   for(let j=0;j<count;j++){
    let d=l.n==='10H'?3580:((starts[l.n]??l.len*.32)+l.len*j/count)%l.len,dir=j===1?-1:1;
    let obj=bodies[l.k].clone(),pin=document.createElement('button');scene.add(obj);
    pin.className='pin';pin.style.background=color(l);pin.style.color=ink(l);pin.innerHTML=icon(l.k)+l.n;
    pinbox.append(pin);
-   let v={id:l.k+l.n+"-"+j,odometer:0,l,obj,pin,d,dir,stop:0,velocity:l.k==='ferry'?4.5:6.4+j*.65,j};vehicles.push(v);
+   let v={id:l.k+l.n+"-"+j,odometer:0,l,obj,pin,d,dir,stop:0,velocity:l.k==='ferry'?4.5:6.4+j*.65,j};v.cruise=v.velocity;vehicles.push(v);
    pin.onclick=()=>choose(v,true);move(v,0);
   }
  }
 }
 function move(v,t){
  if(v.report){moveReport(v,t);return}
- const before=v.d;const {l,obj}=v;v.stop=Math.max(0,v.stop-t);
- if(v.stop===0&&t>0){
-  const n=next(v),dist=v.d+v.velocity*t*v.dir;
-  if(n&&(dist-n[0])*v.dir>=0){v.d=n[0];v.stop=8;v.station=n[1]}else v.d=dist;
-  if(v.d>=l.len-.01||v.d<=0){v.d=clamp(v.d,0,l.len);v.dir*=-1;v.stop=6;v.station=l.s.find(s=>Math.abs(s[0]-v.d)<3)?.[1]||null}
- }
- v.odometer+=Math.abs(before-v.d);
+ stepSimulation(v,t);const {l,obj}=v;
  const a=position(l,v.d-10*v.dir),b=position(l,v.d+10*v.dir);
  obj.position.copy(position(l,v.d));obj.rotation.order='YXZ';obj.rotation.y=Math.atan2(a.x-b.x,a.z-b.z);
  obj.rotation.x=Math.atan2(b.y-a.y,Math.max(3,Math.hypot(a.x-b.x,a.z-b.z)));
  obj.visible=layers[l.k]&&!(mode==='driver'&&v===selected);
  obj.scale.setScalar(mode==='map'?clamp(zoom/490,1,1.9):1);
+ articulate(v)
+}
+function articulate(v){
+ const {l,obj}=v;
  if(l.k==='tram'&&obj.visible){
-  const inv=obj.quaternion.clone().invert();
+  const inv=obj.quaternion.clone().invert(),centre=v.report?position(l,v.d):obj.position;
   for(let j=0;j<3;j++){
    const off=[0,-10,10][j]*obj.scale.x,at=v.d-v.dir*off;
    const body=obj.children[j],loc=position(l,at),a=position(l,at-v.dir*4.85),b=position(l,at+v.dir*4.85);
-   body.position.copy(loc).sub(obj.position).applyQuaternion(inv).divideScalar(obj.scale.x);
+   // Anchor the sections to the displayed centre, including when a
+   // smoothed operator position is still returning to the route.
+   body.position.copy(loc).sub(centre).applyQuaternion(inv).divideScalar(obj.scale.x);
    if(at<1||at>l.len-1){body.position.set(0,0,off/obj.scale.x);body.quaternion.identity();continue}
    body.rotation.order='YXZ';body.rotation.set(Math.atan2(b.y-a.y,Math.max(3,Math.hypot(a.x-b.x,a.z-b.z))),Math.atan2(a.x-b.x,a.z-b.z),0);
    body.quaternion.premultiply(inv)
@@ -87,65 +98,104 @@ function ribbon(l,w,y,c){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.setIndex(indices);route.add(new T.Mesh(g,new T.MeshBasicMaterial({color:c,side:T.DoubleSide})))
 }
 function highlight(l){
- if(rideStreet){scene.remove(rideStreet);rideStreet.traverse(o=>{if(!o.isSprite)o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});rideStreet=null}
  if(route){scene.remove(route);route.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})}
  route=new T.Group();scene.add(route);
  if(!l||l.unmapped)return;
- if(l.k!=='ferry'){rideStreet=street(l,position);scene.add(rideStreet)}
  ribbon(l,5.1,.19,'#ffffff');ribbon(l,3.55,.29,'#1376ff');
  for(let [d] of l.s)for(let [r,c] of [[10,'#1569ce'],[6.3,'white']]){
   const disc=new T.Mesh(new T.CircleGeometry(r,28),new T.MeshBasicMaterial({color:c}));disc.rotation.x=-Math.PI/2;disc.position.copy(position(l,d));disc.position.y+=r===10?1.12:1.26;route.add(disc)
  }
 }
 function choose(v,center=false){
- if(selected)selected.pin.classList.remove('sel');resetCamera();reminder=null;historyPoints=[];
+ if(selected?.missing&&selected!==v)removeCars([selected]);
+ stopReplay();recording=[];if(announced)window.speechSynthesis?.cancel();announced='';document.body.classList.remove('compact');$('compact').textContent='Hide details';if(selected)selected.pin.classList.remove('sel');resetCamera();reminder=null;$('alarm').hidden=true;historyPoints=[];
  mode='map';document.body.classList.remove('riding');$('ride').innerHTML=icon('camera')+'Ride along';$('view').hidden=true;selected=v;$('card').hidden=!v;highlight(v?.l);if(v){$('watch').hidden=true;$('speedGraph').hidden=false}
  if(!v)return;
  layers[v.l.k]=true;syncLayers();v.pin.classList.add('sel');
  $('badge').textContent=v.l.n;$('badge').style.background=color(v.l);$('badge').style.color=ink(v.l);
- $('kind').textContent=v.l.n==='10H'?'Historic tram · towards':nameOf[v.l.k]+' towards';$('illustration').innerHTML=art(v.l.k,escapeHTML(v.l.n==='10H'?'10':v.l.n));
+ $('kind').textContent=v.l.n==='10H'?'Historic tram · towards':nameOf[v.l.k]+(v.l.segment?' · Local segment':'')+' towards';drawArt();
  if(center){focus.copy(v.obj.position);zoom=v.l.k==='ferry'?1310:clamp(zoom,485,960)}
  updateCard()
 }
+// Pose history is local to this ride. Playback uses a separate mesh so fleet
+// motion, reminders and incoming operator fixes continue on the current clock.
+let recording=[],replay=null,announced='';
+function stopReplay(){
+ if(!replay)return;
+ scene.remove(replay.car.obj);replay=null;
+ $('replay').textContent='Replay 4×';document.body.classList.remove('replaying');
+ updateCard()
+}
+function toggleReplay(){
+ if(replay){stopReplay();return}
+ if(recording.length<2){toast('Keep riding to record a replay');return}
+ const car={...selected,obj:selected.obj.clone()};
+ replay={car,frames:recording.slice(),time:recording[0].t,index:0};
+ scene.add(car.obj);$('replay').textContent='Back to ride';document.body.classList.add('replaying')
+}
+function recorder(t){
+ if(!selected||mode==='map'||free())return;
+ const v=selected;
+ if(!recording.length||t-recording.at(-1).t>=90){
+  if(recording.length&&t-recording.at(-1).t>1500)recording=[];
+  recording.push({t,d:v.d,dir:v.dir,velocity:v.velocity,station:v.station,stop:v.stop,report:v.report,matched:v.matched,
+   pos:v.obj.position.clone(),rot:v.obj.quaternion.clone()});
+  while(recording[0].t<t-40000)recording.shift()
+ }
+ if(!replay){if(v.missing)v.obj.visible=mode!=='driver';return}
+ const r=replay;r.time+=dt*4000;
+ if(r.time>=r.frames.at(-1).t){stopReplay();return}
+ while(r.frames[r.index+1].t<r.time)r.index++;
+ const a=r.frames[r.index],b=r.frames[r.index+1],f=(r.time-a.t)/(b.t-a.t);
+ Object.assign(r.car,a,{d:a.d+(b.d-a.d)*f});
+ r.car.obj.position.lerpVectors(a.pos,b.pos,f);r.car.obj.quaternion.slerpQuaternions(a.rot,b.rot,f);
+ r.car.obj.visible=mode!=='driver';v.obj.visible=false
+}
 function updateCard(){
  if(!selected)return;
- const v=selected,n=next(v),at=v.stop>0&&v.station;
- $('destination').textContent=target(v);$('stopTitle').textContent=at?'At stop':n?'Next stop':'Position';
+ const v=replay?.car||selected,n=next(v),at=v.stop>0&&v.station;
+ const offset=!replay&&v.report?deviation(v):null;
+ $('schedule').textContent=v.missing?'Last position · Waiting for a report':offset!=null?'Estimated arrival · '+offsetLabel(offset):'';
+ $('schedule').hidden=!$('schedule').textContent;
+ $('destination').textContent=target(v);$('stopTitle').textContent=(at?'At stop':n?'Next stop':'Position')+(v.report?' · estimated':'');
+ $('distance').textContent=n&&!at?metres(Math.abs(n[0]-v.d)):'';
+ $('velocity').textContent=v.missing?'Last report':v.report&&!v.fix?.hasSpeed?'Estimated speed pending':Math.round((v.stop?0:v.velocity)*3.6)+' km/h'+(v.report?' estimated':'');
  $('nextStop').textContent=at||n?.[1]||(v.report?'Operator estimate':'Terminus');
 }
 function ride(m){
- if(!selected)return;resetCamera();if(m==='driver')seatType='driver';
+ if(!selected)return;if(m==='map'){stopReplay();recording=[];document.body.classList.remove('compact');$('compact').textContent='Hide details';if(announced)window.speechSynthesis?.cancel();announced=''}resetCamera();if(m==='driver')seatType='driver';
  document.body.classList.toggle('riding',m!=='map');mode=m;$('view').hidden=m==='map';$('follow').classList.toggle('active',m==='follow');$('driver').classList.toggle('active',m==='driver');
  $('ride').innerHTML=icon('camera')+(m==='map'?'Ride along':'Exit ride');heading=selected.obj.rotation.y;
  focus.copy(selected.obj.position);
 }
-function home(){resetCamera();mode='map';if(selected)ride('map');yaw=-.51;pitch=.76;zoom=innerWidth<600?1240:innerWidth<950?1120:1050;focus.set(-177,0,-94)}
+function home(){tour=0;resetCamera();mode='map';if(selected)ride('map');yaw=-.51;pitch=.76;zoom=innerWidth<600?1240:innerWidth<950?1120:1050;focus.set(-177,0,-94)}
 function initLabels(){
  const places=[['Brunnsparken',-11,-38],['Stenpiren',-568,41],['Centralstationen',296,-220],['Göta älv',-660,-424,1],['Kungsportsplatsen',63,295],['Lilla Bommen',-84,-403],['Domkyrkan',-224,231],['Järntorget',-1090,562],['Haga',-775,842],['Lindholmen',-1490,-231],['Ullevi',1010,95],['Korsvägen',1120,1390],['Nordstan',59,-232],['Vasaplatsen',-13,910],['Göteborgsoperan',-282,-422]];
  for(let [name,x,z,r] of places){let div=document.createElement('div');div.className='place'+(r?' river':'');div.textContent=name;pinbox.append(div);labels.push({div,p:new V(x,groundAt(x,z)+12,z),name,r})}
 }
 function camera(){
- cabin(selected?.l.k,mode==='driver'?seatType:'',Math.round((selected?.stop?0:selected?.velocity||0)*3.6),selected?.l.n,$('nextStop').textContent);
+ const rider=replay?.car||selected;
+ cabin(rider?.l.k,mode==='driver'?seatType:'',Math.round((rider?.stop?0:rider?.velocity||0)*3.6),rider?.l.n,$('nextStop').textContent);
  if(free()){freeCamera();return}const map=mode==='map',seat=mode==='driver';
- let center=map?focus.clone():selected.obj.position.clone(),d=zoom,a=yaw,p=pitch;
+ let center=map?focus.clone():rider.obj.position.clone(),d=zoom,a=yaw,p=pitch;
  if(map)center.y=groundAt(center.x,center.z);
  if(!map){
-  const target=selected.obj.rotation.y;heading+=Math.atan2(Math.sin(target-heading),Math.cos(target-heading))*(1-Math.exp(-dt*5));
+  const target=rider.obj.rotation.y;heading+=Math.atan2(Math.sin(target-heading),Math.cos(target-heading))*(1-Math.exp(-dt*5));
   a=heading+look+(seat?seatOffset:.32);d=seat?0:rideDistance;p=seat?-.015:clamp(.59+tilt,.05,1.43);
-  center.y+=seat?(selected.l.k==='ferry'?7:3.8):2;
+  center.y+=seat?(rider.l.k==='ferry'?7:3.8):2;
   if(seat){center.x-=Math.sin(a)*4;center.z-=Math.cos(a)*4}
  }
  cam.position.set(center.x+d*Math.cos(p)*Math.sin(a),center.y+d*Math.sin(p),center.z+d*Math.cos(p)*Math.cos(a));
  if(seat)cam.lookAt(center.x-Math.sin(a),center.y+Math.tan(tilt)-.025,center.z-Math.cos(a));else cam.lookAt(center);
- cam.near=map?Math.max(.5,d/230):.32;cam.fov=seat?76:map?40:56;cam.setViewOffset(innerWidth,innerHeight,0,innerWidth<641&&selected&&!seat?innerHeight*.09:0,innerWidth,innerHeight);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+ cam.near=map?Math.max(.5,d/230):.32;cam.fov=seat?76:map?40:56;cam.setViewOffset(innerWidth,innerHeight,0,innerWidth<641&&rider&&!seat?innerHeight*.09:0,innerWidth,innerHeight);cam.updateProjectionMatrix();cam.updateMatrixWorld();
  scene.fog.near=map?d*.92:150;scene.fog.far=map?d*2.8:1220;
  $('compass').lastElementChild.style.transform='rotate('+a+'rad)';
- route.visible=layers.route&&map;if(rideStreet)rideStreet.visible=!map||zoom<400
+ route.visible=layers.route&&map
 }
 const allowed=(x,z)=>Math.abs(x+200)<9150&&Math.abs(z+500)<10200;
 function pins(){
  const w=innerWidth,h=innerHeight,used=[];
- if(mode==='map')for(const el of [document.querySelector('header'),$('top'),$('card'),$('tools'),$('playback'),$('quick'),$('watch')]){
+ if(mode==='map')for(const el of [document.querySelector('header'),$('top'),$('card'),$('tools'),$('playback'),$('quick'),$('filters'),$('watch')]){
   if(el.hidden)continue;const b=el.getBoundingClientRect();used.push([b.x+b.width/2,b.y+b.height/2,b.width-6,b.height-6])
  }
  function place(e,pt,id,width,height,dy,ok){
@@ -158,7 +208,7 @@ function pins(){
  if(selected)list.unshift(selected);
  for(let v of list){
   const desc=nameOf[v.l.k]+' '+v.l.n+' · '+target(v);if(v.pin.title!==desc){v.pin.title=desc;v.pin.ariaLabel=desc}
-  place(v.pin,v.obj.position,'v',v.l.n.length*9+36,33,v===selected?34:24,mode==='map'&&v.obj.visible)
+  place(v.pin,v.obj.position,'v',v.l.n.length*9+43,innerWidth<=640?46:33,v===selected?34:24,mode==='map'&&v.obj.visible&&!v.missing)
  }
  for(let l of labels)place(l.div,l.p,l.r?'river':'',l.name.length*7+5,19,4,mode==='map'&&layers.places&&(!l.r||zoom>550))
 }
@@ -167,16 +217,35 @@ function dialog(title,html){
 }
 function browse(k='tram'){
  let list=lines.filter(l=>l.k===k);
- dialog('Explore lines','<div class="tabs">'+['tram','bus','ferry'].map(t=>'<button class="'+(t===k?'active':'')+'" data-kind="'+t+'">'+({tram:'Trams',bus:'Buses',ferry:'Ferry'})[t]+'</button>').join('')+'</div>'+list.map(l=>'<button class="row"><span class="num" style="background:'+color(l)+';color:'+ink(l)+'">'+l.n+'</span><span>'+(l.n==='10H'?'Historic · ':'')+l.d[1]+' – '+l.d[0]+'<small>'+l.s.length+' stops</small></span></button>').join(''));
+ dialog('Explore lines','<div class="tabs">'+['tram','bus','ferry'].map(t=>'<button class="'+(t===k?'active':'')+'" data-kind="'+t+'">'+({tram:'Trams',bus:'Buses',ferry:'Ferry'})[t]+'</button>').join('')+'</div>'+list.map(l=>'<button class="row"><span class="num" style="background:'+color(l)+';color:'+ink(l)+'">'+l.n+'</span><span>'+(l.n==='10H'?'Historic · ':'')+l.d[1]+' – '+l.d[0]+'<small>'+l.s.length+' stops'+(l.segment?' · Local segment':'')+'</small></span></button>').join(''));
  all('.tabs button').forEach(e=>e.onclick=()=>browse(e.dataset.kind));all('.row').forEach((e,i)=>e.onclick=()=>{$('dialog').close();pickLine(list[i])})
 }
-function syncLayers(){all('#switches input').forEach(e=>e.checked=layers[e.name])}
+const kinds=['tram','bus','ferry'];
+function syncLayers(){
+ all('#switches input').forEach(e=>e.checked=layers[e.name]);
+ const on=kinds.filter(k=>layers[k]);filter=on.length===3?'all':on.length===1?on[0]:'';
+ for(const button of all('#filters button')){
+  const k=button.dataset.mode;
+  button.setAttribute('aria-pressed',String(filter===k));
+  const capped=live&&lastFeed?.truncatedModes?.some(type=>k==='all'||type===k);
+  button.lastElementChild.textContent=vehicles.filter(v=>k==='all'||v.l.k===k).length+(capped?'+':'');
+  button.title=capped?'Results capped by the operator':'Vehicles in this data set'
+ }
+}
+function filterBy(k){
+ for(const type of kinds)layers[type]=k==='all'||type===k;
+ if(selected&&!layers[selected.l.k])choose(null);
+ syncLayers()
+}
 function controls(){
+ for(const e of all('#filters button'))e.onclick=()=>filterBy(e.dataset.mode);
+ click('compact',()=>{$('compact').textContent=document.body.classList.toggle('compact')?'Show details':'Hide details'});
+ click('replay',toggleReplay);
  $('browse').ariaLabel='Browse lines';click('browse',()=>browse());click('close',()=>choose(null));click('stops',showStops);
- click('about',()=>dialog('Beloved Göteborg',`<p>Explore 13 tram lines, 18 bus lines and three ferry routes. Historic 10H reconstructs the former line 10 through Gropegårdsgatan using modern track geometry. Choose a line or tap a vehicle, then select <b>Ride along</b>.</p><p><b>Simulation is the default.</b> Vehicles reverse at the ends of the selected route patterns. When connected, Västtrafik positions are operator estimates. The clock starts at 14:30 and lighting is manual. For travel, check <a target="_blank" href="https://www.vasttrafik.se/">Västtrafik</a>.</p><p>Drag to pan. Right-drag or use two fingers to rotate and tilt. Scroll or pinch to zoom. Space pauses the city. Escape leaves a ride.</p><small>Tram and bus routes from Västtrafik via Trafiklab GTFS Regional, October 2026 snapshot from <a target="_blank" href="https://agcghub.github.io/goteborg-bus-map/">Göteborg Public Transport</a>. One representative alignment per line, used in both directions. <a target="_blank" href="https://github.com/jussisaurio/hsl-3d">Helsinki transit in 3D</a> inspired the rides and side trips. <br><br><b>Göteborgs Stad · CC0</b><br><a href="https://catalog.goteborg.se/store/6/resource/2689" target="_blank">2025 orthophotos</a>, <a href="https://opengeodata.goteborg.se/files/hojdmodell/2022/hojdmodell_2022_en.pdf" target="_blank">2022 laser-derived terrain</a> sampled on an 8 m grid downtown, with outer terrain interpolated from city survey points on a 50 m grid and <a href="https://catalog.goteborg.se/store/6/resource/6500" target="_blank">Baskarta</a> roof contours, tree and lamp positions. 10,108 central and 20,882 outer building sections reconstructed from city data and 833 from OpenStreetMap. Roof slopes, façades, lighting, bridge decks and vegetation shapes are illustrative. Pedestrians and cars follow selected mapped paths in a simulation. This independent model uses open surveys and does not include the city's Unreal Engine project.<br><br>Additional building and ferry geometry from <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a> via OpenFreeMap and OpenMapTiles. <a href="city.json" download>Download the derived map data</a> under ODbL. Rendered with <a target="_blank" href="three-LICENSE.txt">Three.js</a>. <a href="dm-LICENSE.txt" target="_blank">DM Sans</a>.</small>`));
+ click('about',()=>dialog('Beloved Göteborg',`<p>Explore 13 tram lines, 18 city bus routes, additional local bus segments and three ferry routes. Historic 10H reconstructs the former line 10 through Gropegårdsgatan using modern track geometry. Choose a line or tap a vehicle, then select <b>Ride along</b>.</p><p>The map starts with Västtrafik operator estimates when connected, otherwise simulation. Historical rides and chosen starting stops use simulation. Vehicles reverse at the ends of simulated routes. The clock starts at Göteborg time and advances with simulation speed. Automatic lighting follows the local sun. Restore it under More. For travel, check <a target="_blank" href="https://www.vasttrafik.se/">Västtrafik</a>.</p><p>Drag to pan. Right-drag or use two fingers to rotate and tilt. Two-finger scroll pans. Pinch or use a mouse wheel to zoom. Space pauses the city. Escape leaves a ride.</p><small>Tram and bus routes from Västtrafik via Trafiklab GTFS Regional, October 2026 snapshot from <a target="_blank" href="https://agcghub.github.io/goteborg-bus-map/">Göteborg Public Transport</a>. One representative alignment per line, used in both directions. <a target="_blank" href="https://github.com/jussisaurio/hsl-3d">Helsinki transit in 3D</a> inspired the rides and side trips. <br><br><b>Göteborgs Stad · CC0</b><br><a href="https://catalog.goteborg.se/store/6/resource/2689" target="_blank">2025 orthophotos</a>, <a href="https://opengeodata.goteborg.se/files/hojdmodell/2022/hojdmodell_2022_en.pdf" target="_blank">2022 laser-derived terrain</a> sampled on an 8 m grid downtown, with outer terrain interpolated from city survey points on a 50 m grid and <a href="https://catalog.goteborg.se/store/6/resource/6500" target="_blank">Baskarta</a> roof contours, tree and lamp positions. 10,108 central and 20,882 outer building sections reconstructed from city data and 833 from OpenStreetMap. Roof slopes, façades, lighting, bridge decks and vegetation shapes are illustrative. Pedestrians and cars follow selected mapped paths in a simulation. This independent model uses open surveys and does not include the city's Unreal Engine project.<br><br>Additional building and ferry geometry from <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a> via OpenFreeMap and OpenMapTiles. <a href="city.json" download>Download the derived map data</a> under ODbL. Rendered with <a target="_blank" href="three-LICENSE.txt">Three.js</a>. <a href="dm-LICENSE.txt" target="_blank">DM Sans</a>.</small>`));
  $('dialog').querySelector('button').onclick=()=>$('dialog').close();$('dialog').onclick=e=>{if(e.target===$('dialog')){const b=e.target.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)e.target.close()}};
  click('ride',()=>ride(mode==='map'?'follow':'map'));for(let k of ['follow','driver','exit'])click(k,()=>ride(k==='exit'?'map':k));
- click('night',()=>{night=!night;savePref('night',night);light(night);document.body.classList.toggle('night',night);$('night').innerHTML=icon(night?'moon':'sun');$('night').title=$('night').ariaLabel='Switch to '+(night?'day':'night');scene.background.set(night?0x182a4e:0xd9e8ef);scene.fog.color.copy(scene.background)});
+ click('night',()=>{manualLight=!night;savePref('night',manualLight);updateLight(true)});
  click('pause',()=>{paused=!paused;$('pause').innerHTML=icon(paused?'play':'pause');$('pause').ariaLabel=paused?'Resume simulation':'Pause simulation'});
  all('.speed').forEach(e=>e.onclick=()=>{speed=parseInt(e.textContent);if(paused)$('pause').click();all('.speed').forEach(b=>b.classList.toggle('active',b===e))});
  click('home',home);click('compass',()=>{if(mode==='map')yaw=0;else{look=tilt=0}});
@@ -184,11 +253,14 @@ function controls(){
  click('plus',()=>zoomBy(.74));click('minus',()=>zoomBy(1.35));
  click('layers',()=>{$('layerbox').hidden=!$('layerbox').hidden});
  $('switches').innerHTML=Object.keys(layers).map((k,i)=>'<label class="switch">'+['Trams','Buses','Ferry','Place names','Selected route'][i]+'<input type="checkbox" name="'+k+'" checked></label>').join('');
- $('switches').onchange=e=>{const k=e.target.name;layers[k]=e.target.checked;if(!layers[k]&&selected?.l.k===k)choose(null)};
+ $('switches').onchange=e=>{const k=e.target.name;layers[k]=e.target.checked;if(!layers[k]&&selected?.l.k===k)choose(null);syncLayers()};
  window.addEventListener('pointerdown',e=>{if(!e.target.closest('#layerbox,#layers'))$('layerbox').hidden=true});
- window.addEventListener('keydown',e=>{if(document.querySelector('dialog[open]'))return;if(e.code==='Space'&&!e.target.closest('button,input')){e.preventDefault();$('pause').click()}if(e.key==='Escape'){if(document.body.classList.contains('folded')){fold();return}if(free()){leaveFree();return}if(!$('watch').hidden){$('watch').hidden=true;return}if(!$('layerbox').hidden)$('layerbox').hidden=true;else if(mode!=='map')ride('map');else choose(null)}});
+ window.addEventListener('keydown',e=>{if(document.querySelector('dialog[open]'))return;if(e.code==='Space'&&!e.target.closest('button,input')){e.preventDefault();$('pause').click()}if(e.key==='Escape'){if(replay){stopReplay();return}if(document.body.classList.contains('folded')){fold();return}if(free()){leaveFree();return}if(!$('watch').hidden){$('watch').hidden=true;return}if(!$('layerbox').hidden)$('layerbox').hidden=true;else if(mode!=='map')ride('map');else choose(null)}});
  const pointers=new Map();
- el.oncontextmenu=e=>e.preventDefault();el.onwheel=e=>{e.preventDefault();zoomBy(Math.exp(clamp(e.deltaY*.0015,-.4,.4)))};
+ el.oncontextmenu=e=>e.preventDefault();el.onwheel=e=>{e.preventDefault();tour=0;
+ const wheel=e.deltaMode!==0||(!e.deltaX&&Number.isInteger(e.deltaY)&&Math.abs(e.deltaY)>=50&&e.deltaY%10===0);
+ if(mode==='map'&&!e.ctrlKey&&!e.metaKey&&!wheel){pan(-e.deltaX,-e.deltaY);return}
+ zoomBy(Math.exp(clamp(e.deltaY*.0015,-.4,.4)))};
  el.onpointerdown=e=>{tour=0;el.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])};
  el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>pointers.delete(e.pointerId);
  el.onpointermove=e=>{
@@ -196,11 +268,16 @@ function controls(){
  let dx=e.clientX-prev[0],dy=e.clientY-prev[1];const other=[...pointers.values()].find(p=>p!==prev);pointers.set(e.pointerId,[e.clientX,e.clientY]);if(mode!=='map'){look-=dx*.006;tilt=clamp(tilt+(mode==='follow'?1:-1)*dy*.004,-1.23,1.23);return}
  if(other){let x=prev[0]-other[0],y=prev[1]-other[1];zoomBy(Math.hypot(x,y)/Math.max(1,Math.hypot(x+dx,y+dy)));yaw+=Math.atan2(y+dy,x+dx)-Math.atan2(y,x);pitch=clamp(pitch+dy*.002,.32,1.53)}
  else if(e.buttons===2||e.shiftKey||e.ctrlKey){yaw-=dx*.006;pitch=clamp(pitch+dy*.006,.32,1.53)}
- else{let m=zoom*.73/innerHeight;dy/=Math.sin(pitch);const x=focus.x-m*(dx*Math.cos(yaw)+dy*Math.sin(yaw)),z=focus.z-m*(-dx*Math.sin(yaw)+dy*Math.cos(yaw));if(allowed(x,z))focus.set(x,0,z)}
+ else pan(dx,dy)
  };
+ function pan(dx,dy){
+  const m=zoom*.73/innerHeight;dy/=Math.sin(pitch);
+  const x=focus.x-m*(dx*Math.cos(yaw)+dy*Math.sin(yaw)),z=focus.z-m*(-dx*Math.sin(yaw)+dy*Math.cos(yaw));
+  if(allowed(x,z))focus.set(x,0,z)
+ }
 }
 function resize(){renderer.setPixelRatio(Math.min(1.7,devicePixelRatio));renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
-const bodies={},keys=new Set(),normal=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const bodies={},keys=new Set();
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let trips,simVehicles,places=[],historyPoints=[],lastGraph=0,reminder=null,look=0,tilt=0,alt=2,seatOffset=0,stick=[0,0],tour=0,watched,toastHandle,live=false,lastFeed,feedBusy=false,feedTimer,audioCtx,sound=false,hum,volume;
 const free=()=>mode==='walk'||mode==='fly',center=()=>mode==='map'||free()?focus:selected.obj.position;
@@ -215,7 +292,7 @@ function resetCamera(){
 }
 function go(x,z,d=510){if(free())leaveFree();if(mode!=='map')ride('map');tour=0;focus.set(x,0,z);zoom=d}
 function boardAt(l,i=0,direction=1,m='follow'){
- if(live){useSimulation();toast('Boarded in simulation')}
+ if(live){useSimulation();toast('Boarded in simulation')}else sourceEpoch++;
  const v=vehicles.find(a=>a.l===l);if(!v)return;
  v.dir=i===l.s.length-1?-1:i===0?1:direction;
  v.d=l.s[i][0];v.station=l.s[i][1];v.stop=5;v.odometer=0;move(v,0);
@@ -229,54 +306,132 @@ function pickLine(l){
 }
 function boardById(id){let v=vehicles.find(a=>a.id===id);if(!v)return;choose(v,true);ride('follow');$('watch').hidden=true}
 function surprise(){let pool=vehicles.filter(v=>v!==selected&&v.obj.visible&&!v.stop&&Math.hypot(v.obj.position.x,v.obj.position.z)<5500);if(!pool.length)pool=vehicles;if(pool.length)boardById(pool[Math.floor(Math.random()*pool.length)].id)}
-function overview(){openOverview({lines,selected,vehicles,focus:go,board:boardAt,position})}
+function overview(){openOverview({lines,selected,vehicles,focus:go,board:(l,i)=>boardStop(placeFor(l,i),l),position})}
 async function share(query){
  const url=new URL(location.href);url.search=new URLSearchParams(query);url.hash='';
  try{await navigator.clipboard.writeText(url.href);toast('Link copied')}catch{prompt('Copy this link',url.href)}
 }
 function shareRide(){
  if(!selected)return;
- if(selected.report){share({line:selected.l.n,source:'operator'});return}
- const v=selected;share({line:v.l.n,metres:Math.round(v.d),dir:v.dir,ride:mode,view:seatType})
+ const v=selected,query={line:v.l.n,type:v.l.k,dir:v.dir,ride:mode,view:seatType};
+ if(v.report)share({...query,source:'operator',vehicle:v.id});
+ else share({...query,source:'simulation',metres:Math.round(v.d)})
 }
 function indexStops(){
- for(const l of lines)for(const [i,[d,name]] of l.s.entries()){
-  const {x,z}=position(l,d);let stop=places.find(s=>s.name===name&&Math.hypot(s.x-x,s.z-z)<105);
-  if(!stop){stop={name,x,z,refs:[],id:places.length};places.push(stop)}
-  stop.refs.push({l,i})
+ const index=stopIndex(lines,network,position);
+ places=index.places;
+ for(const id of favorites)if(typeof id==='number'&&index.legacy[id]){
+  favorites.delete(id);favorites.add(index.legacy[id].current)
  }
+ savePref('saved',[...favorites])
 }
+const placeFor=(l,i,dir=i===l.s.length-1?-1:1)=>l.places[i][dir];
 const away=(p,c=center())=>Math.hypot(p.x-c.x,p.z-c.z),metres=d=>d>999?(d/1000).toFixed(1)+' km':Math.round(d)+' m';
+const stopName=p=>p.name+(p.platform?' · '+p.platform:'');
+const lineList=p=>[...new Set(p.refs.map(r=>r.l.n))].join(' · ');
+const direction=p=>[...new Set(p.refs.map(r=>r.towards))].slice(0,2).join(' / ');
 function searchStops(){
- dialog('Find a stop','<input id="query" type="search" placeholder="Stop or line, e.g. Gropegårdsgatan" autocomplete="off"><div id="results"></div>');
- const input=$('query');
+ dialog('Find a stop','<input id="query" type="search" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Stop, line or stop ID" placeholder="Stop, line or stop ID" autocomplete="off"><small>↑ ↓ to select · Enter to watch · Shift + Enter to ride</small><div id="results" role="listbox"></div>');
+ const input=$('query');let list=[],index=-1;
  function draw(){
-  const q=normal(input.value),list=places.filter(p=>!q||normal(p.name).includes(q)||p.refs.some(r=>normal(r.l.n)===q)).sort((a,b)=>(!q?Number(favorites.has(b.id))-Number(favorites.has(a.id)):0)||away(a)-away(b)).slice(0,40);
-  $('results').innerHTML=(!q?'<button class="row special" id="lucky">Surprise ride</button><small>Saved stops and stops near the map centre</small>':'')+list.map(p=>'<button class="row result"><span>'+(favorites.has(p.id)?'★ ':'')+p.name+'<small>'+metres(away(p))+' · '+p.refs.map(r=>r.l.n).join(' · ')+'</small></span></button>').join('')+(!list.length?'<p>No matching stops</p>':'');
+  const q=normal(input.value),id=/^902[12]/.test(q),query=q==='guldheden'?'doktor sydows gata':q;
+  list=places.filter(p=>(p.refs.length||id)&&(!q||normal(stopName(p)).replace(' · ',' ').includes(query)||p.id===q||p.area===q||p.refs.some(r=>normal(r.l.n)===q)))
+   .sort((a,b)=>Number(favorites.has(b.id))-Number(favorites.has(a.id))||(q?Number(!!b.platform)-Number(!!a.platform):0)||away(a)-away(b)).slice(0,50);
+  index=-1;input.removeAttribute('aria-activedescendant');
+  $('results').innerHTML=(!q?'<button class="row special" id="lucky">Surprise ride</button><small>Saved stops and nearby platforms</small>':'')+list.map((p,i)=>'<button role="option" aria-selected="false" id="result-'+i+'" class="row result"><span>'+(favorites.has(p.id)?'★ ':'')+escapeHTML(stopName(p))+'<small>'+metres(away(p))+' · '+escapeHTML(lineList(p)||'No modelled lines')+'</small><small>'+escapeHTML(direction(p)?'Towards '+direction(p):p.id)+'</small></span></button>').join('')+(!list.length?'<p>No matching stops</p>':'');
   if(!q)click('lucky',()=>{$('dialog').close();surprise()});
   all('.result').forEach((el,i)=>el.onclick=()=>{$('dialog').close();watchStop(list[i])})
  }
+ input.onkeydown=e=>{
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();$('dialog').close();return}
+  if(!list.length)return;
+  if(e.key==='Enter'){
+   e.preventDefault();e.stopPropagation();const p=list[Math.max(0,index)];$('dialog').close();
+   if(e.shiftKey)boardStop(p);else watchStop(p);return
+  }
+  if(!['ArrowDown','ArrowUp'].includes(e.key))return;
+  e.preventDefault();const step=e.key==='ArrowDown'?1:-1;
+  index=index<0?(step===1?0:list.length-1):(index+step+list.length)%list.length;
+  all('.result').forEach((el,i)=>el.setAttribute('aria-selected',String(index===i)));
+  const active=$('result-'+index);input.setAttribute('aria-activedescendant',active.id);active.scrollIntoView({block:'nearest'})
+ };
  input.oninput=draw;draw();input.focus()
+}
+function boardStop(p,l){
+ const waiting=vehicles.find(v=>(!l||v.l===l)&&v.stop&&p.refs.some(r=>r.l===v.l&&r.dir===v.dir&&r.l.s[r.i][0]===v.d));
+ if(waiting){boardById(waiting.id);return}
+ const arrival=arrivals(vehicles,p).find(a=>{
+  const point=arrivalTime(a.v,p)?.point;
+  return (!l||a.v.l===l)&&(!point||!p.platform||point===p.id)
+ });
+ if(arrival){boardById(arrival.v.id);return}
+ // Shift+Enter can join a vehicle farther back on the same approach.
+ if(!l){
+  const before=vehicles.flatMap(v=>p.refs.filter(r=>v.l===r.l&&v.dir===r.dir&&(!v.report||v.matched))
+   .map(r=>({v,remaining:(r.l.s[r.i][0]-v.d)*v.dir}))).filter(a=>a.remaining>=0).sort((a,b)=>a.remaining-b.remaining)[0];
+  if(before){boardById(before.v.id);toast('Riding towards '+stopName(p));return}
+ }
+ watchStop(p);toast('No approaching vehicle · Watching '+stopName(p))
 }
 function watchStop(p){
  watched=p;choose(null);go(p.x,p.z,460);$('watch').hidden=false;
- $('watch').innerHTML='<button id="unwatch" class="close" aria-label="Close stop">'+icon('x')+'</button><button id="recenter">'+p.name+'</button><small>'+p.refs.map(r=>r.l.n).join(' · ')+'</small><div id="sightings"></div><div class="tabs"><button id="star"></button><button id="stopLink">Copy link</button></div>';
+ $('watch').innerHTML='<button id="unwatch" class="close" aria-label="Close stop">'+icon('x')+'</button><button id="recenter">'+escapeHTML(stopName(p))+'</button><small>'+escapeHTML(lineList(p))+'</small><small>'+escapeHTML(direction(p)?'Towards '+direction(p):'No modelled lines')+'</small><small>'+(p.platform?'Platform '+p.id:p.area?'Stop area '+p.area:'Modelled stop')+'</small><div id="sightings"></div><div class="tabs"><button id="star"></button><button id="stopLink">Copy link</button></div>';
  click('recenter',()=>go(p.x,p.z,460));click('unwatch',()=>$('watch').hidden=true);
  const star=()=>$('star').textContent=favorites.has(p.id)?'★ Saved':'☆ Save stop';star();
  click('star',()=>{if(favorites.has(p.id))favorites.delete(p.id);else favorites.add(p.id);savePref('saved',[...favorites]);star()});
  click('stopLink',()=>share({stop:p.name,id:p.id}));sightings()
 }
+const boards=new Map();
+let nextBoard=0;
+function areaFor(v){
+ const n=next(v);
+ return n&&placeFor(v.l,v.l.s.indexOf(n),v.dir)
+}
+async function refreshBoard(){
+ if(!live||!lastFeed?.hasArrivals||Date.now()<nextBoard)return;
+ const area=(!$('watch').hidden?watched:selected&&areaFor(selected))?.area;
+ if(!area)return;
+ const now=Date.now();
+ if(now-(boards.get(area)?.asOf||0)<20000)return;
+ nextBoard=now+5000;
+ try{
+  const res=await fetch('/api/arrivals?area='+encodeURIComponent(area),{cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if(!res.ok)return;
+  const board=await res.json();
+  if(board.asOf&&Array.isArray(board.arrivals))boards.set(area,board)
+ }catch{} // An optional timetable lookup must never interrupt a ride.
+}
+function arrivalTime(v,p){
+ if(!v.report||v.missing)return;
+ const board=boards.get(p?.area);
+ if(!board||Date.now()-board.asOf>30000)return;
+ return board.arrivals.find(a=>a.id===v.id&&a.estimated>=Date.now()-30000)
+}
+function offsetLabel(seconds){
+ const n=Math.abs(seconds),mins=Math.floor(n/60),s=n%60;
+ return n<1?'On time':(mins?mins+'m ':'')+(s?s+'s ':'')+(seconds>0?'late':'early')
+}
+function deviation(v){
+ const a=v.report&&arrivalTime(v,areaFor(v));
+ return a?Math.round((a.estimated-a.planned)/1000):null
+}
 function sightings(){
  if($('watch').hidden)return;
- const list=vehicles.filter(v=>watched.refs.some(r=>r.l===v.l)&&away(v.obj.position,watched)<1000).sort((a,b)=>away(a.obj.position,watched)-away(b.obj.position,watched)).slice(0,3);
- $('sightings').innerHTML=list.map(v=>'<button class="row"><span>'+escapeHTML(v.l.n+' · '+target(v))+'<small>'+metres(away(v.obj.position,watched))+(next(v)?.[1]===watched.name?' · Next stop':' · Nearby')+'</small></span></button>').join('')||'<p>No matching vehicles within 1 km</p>';
- all('#sightings .row').forEach((e,i)=>e.onclick=()=>boardById(list[i].id))
+ const list=arrivals(vehicles,watched).filter(a=>{
+  const time=arrivalTime(a.v,watched);
+  if(!time)return true;
+  if(time.point&&watched.platform&&time.point!==watched.id)return false;
+  a.seconds=Math.max(0,(time.estimated-Date.now())/1000);return true
+ }).sort((a,b)=>a.seconds-b.seconds).slice(0,3);
+ const html=list.map(({v,distance,seconds})=>'<button class="row"><span>'+escapeHTML(v.l.n+' · '+target(v))+'<small>Next stop · '+metres(distance)+' · '+(Number.isFinite(seconds)?'~'+Math.max(1,Math.ceil(seconds/60))+' min':'ETA unavailable')+'</small></span><b>Ride</b></button>').join('')||'<p>No vehicles approaching this platform</p>';
+ if($('sightings').innerHTML!==html)$('sightings').innerHTML=html;
+ all('#sightings .row').forEach((e,i)=>e.onclick=()=>boardById(list[i].v.id))
 }
 function showStops(){
  const v=selected,l=v.l;
  if(l.unmapped){dialog('Route unavailable','<p>This reported trip has no matching local route. Its position is shown without a stop prediction.</p>');return}
  const seq=l.s.map(([d,name],i)=>({d,name,i}));if(v.dir===-1)seq.reverse();
- const n=next(v),idx=Math.max(0,seq.findIndex(s=>s.name===n?.[1]));
+ const n=next(v),idx=n?seq.findIndex(s=>s.d===n[0]):seq.length;
  dialog((l.n==='10H'?'Historic tram 10':nameOf[l.k]+' '+l.n)+' · '+l.s.length+' stops',
  (l.n==='10H'?'<p>From Guldheden through Gropegårdsgatan to Väderilsgatan. Reconstructed from the former stop sequence and current tracks.</p><div class="tabs"><button id="origin" class="active">Start in Guldheden</button><button id="grope">Gropegårdsgatan</button></div>':'')+
  '<div class="tabs"><button id="reverse">'+(live?'Route map':'Reverse direction')+'</button><button id="fullMap">2D map</button></div><small>'+(v.report?'Approximate stops for the matched line':'Select a stop to ride from there, see transfers or set a reminder.')+'</small>'+
@@ -286,30 +441,47 @@ function showStops(){
  click('reverse',()=>{if(live){$('fullMap').click();return}v.dir*=-1;v.stop=0;reminder=null;move(v,0);updateCard();showStops()})
 }
 function stopActions(v,s,ahead){
- const p=places.find(p=>p.refs.some(r=>r.l===v.l&&s.i===r.i)),others=p.refs.filter(r=>r.l!==v.l);
- dialog(s.name,'<div class="choices">'+(!live?'<button id="hop">Ride from here</button>':'')+(ahead&&(!live||v.matched)?'<button id="remind">Set reminder</button>':'')+'<button id="locate">Watch stop</button><button id="backList">All stops</button></div>'+
- (others.length?'<p>Connections at this stop</p>':'')+others.map(({l,i})=>'<button class="row connect"><span class="num" style="background:'+color(l)+';color:'+ink(l)+'">'+l.n+'</span>'+l.d[i===l.s.length-1?1:0]+'</button>').join(''));
+ const p=placeFor(v.l,s.i,v.dir);
+ const nearby=places.filter(a=>a.name===p.name&&away(a,p)<300);
+ const others=[...new Map(nearby.flatMap(a=>a.refs).filter(r=>r.l!==v.l).map(r=>[r.l.n+r.dir,r])).values()];
+ dialog(s.name,'<div class="choices">'+'<button id="hop">Board approaching</button>'+(!live?'<button id="startHere">Start simulation here</button>':'')+(ahead&&(!live||v.matched)?'<button id="remind">Set reminder</button>':'')+'<button id="locate">Watch stop</button><button id="backList">All stops</button></div>'+
+ (others.length?'<p>Connections at this stop</p>':'')+others.map(({l,i,dir,towards})=>'<button class="row connect"><span class="num" style="background:'+color(l)+';color:'+ink(l)+'">'+l.n+'</span>'+escapeHTML(towards)+'</button>').join(''));
  const close=()=>$('dialog').close();
- if($('hop'))click('hop',()=>{close();boardAt(v.l,s.i,v.dir)});
+ click('hop',()=>{close();boardStop(p,v.l)});
+ if($('startHere'))click('startHere',()=>{close();boardAt(v.l,s.i,v.dir)});
  if($('remind'))click('remind',()=>{close();enableAudio();reminder={...s,dir:v.dir,alerted:false};toast('Reminder set for '+s.name)});
  click('locate',()=>{close();watchStop(p)});click('backList',showStops);
- all('.connect').forEach((e,i)=>e.onclick=()=>{close();const r=others[i];if(live)pickLine(r.l);else boardAt(r.l,r.i)})
+ all('.connect').forEach((e,i)=>e.onclick=()=>{close();const r=others[i];boardStop(placeFor(r.l,r.i,r.dir),r.l)})
 }
 function enableAudio(){
  if(audioCtx){audioCtx.resume();return}
  if(!window.AudioContext)return;
  audioCtx=new AudioContext();hum=audioCtx.createOscillator();volume=audioCtx.createGain();volume.gain.value=0;hum.connect(volume).connect(audioCtx.destination);hum.start()
 }
-function chime(){if(!audioCtx||!sound)return;for(let i=0;i<2;i++){let osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),t=audioCtx.currentTime+i*.19;osc.frequency.value=i?880:659;osc.connect(gain).connect(audioCtx.destination);gain.gain.setValueAtTime(.1,t);gain.gain.exponentialRampToValueAtTime(.0001,t+.55);osc.start(t);osc.stop(t+.6)}}
-function toggleSound(){enableAudio();sound=!sound;toast(sound?'Sound on':'Sound off')}
+function chime(){if(!audioCtx)return;for(let i=0;i<2;i++){let osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),t=audioCtx.currentTime+i*.19;osc.frequency.value=i?880:659;osc.connect(gain).connect(audioCtx.destination);gain.gain.setValueAtTime(.1,t);gain.gain.exponentialRampToValueAtTime(.0001,t+.55);osc.start(t);osc.stop(t+.6)}}
+function toggleSound(){enableAudio();sound=!sound;announced='';if(!sound)window.speechSynthesis?.cancel();toast(sound?'Sound on':'Sound off')}
 function leaveFree(){resetCamera();mode='map';zoom=510}
 function wander(which,x=center().x,z=center().z){
- choose(null);$('watch').hidden=true;focus.set(x,0,z);mode=which;alt=mode==='fly'?115:2;look=yaw;tilt=mode==='fly'?-.55:0;
+ const fromWalk=mode==='walk'&&which==='fly',eye=look,gaze=tilt;
+ choose(null);$('watch').hidden=true;focus.set(x,0,z);mode=which;alt=fromWalk?2:mode==='fly'?115:2;look=fromWalk?eye:yaw;tilt=fromWalk?gaze:mode==='fly'?-.55:0;
  $('wander').hidden=$('stick').hidden=false;toast('Drag to look · Move with the pad or WASD · E to board')
 }
+function platform(name){
+ const candidates=places.filter(p=>p.name===name&&p.refs.some(r=>r.l.k==='tram'));
+ const incoming=candidates.flatMap(p=>arrivals(vehicles,p).filter(a=>a.v.l.k==='tram').map(a=>({...a,p}))).sort((a,b)=>a.distance-b.distance)[0];
+ const p=incoming?.p||candidates[0];
+ if(!p)return;
+ const r=p.refs.find(r=>incoming?r.l===incoming.v.l&&r.dir===incoming.v.dir:r.l.k==='tram');
+ const d=r.l.s[r.i][0],at=position(r.l,d),back=position(r.l,d-r.dir*30);
+ const angle=Math.atan2(at.x-back.x,at.z-back.z);
+ choose(null);$('watch').hidden=true;layers.tram=true;syncLayers();
+ mode='walk';alt=1.85;focus.set(at.x+3*Math.cos(angle),0,at.z-3*Math.sin(angle));
+ look=angle+.12;tilt=.02;
+ return {name:stopName(p),x:focus.x,z:focus.z,id:p.id}
+}
 function closestRide(){
- const v=vehicles.filter(v=>v.obj.visible&&away(v.obj.position)<65&&(v.stop||v.report)).sort((a,b)=>away(a.obj.position)-away(b.obj.position))[0];
- if(v)boardById(v.id);else toast('Move within 65 m of a stopped vehicle')
+ const v=vehicles.filter(v=>v.obj.visible&&away(v.obj.position)<65).sort((a,b)=>away(a.obj.position)-away(b.obj.position))[0];
+ if(v)boardById(v.id);else toast('Move within 65 m of a vehicle')
 }
 function freeCamera(){
  cam.position.set(focus.x,groundAt(focus.x,focus.z)+alt,focus.z);cam.lookAt(focus.x-Math.sin(look),cam.position.y+Math.tan(tilt),focus.z-Math.cos(look));
@@ -334,104 +506,151 @@ function postcard(){
 }
 function fold(){document.body.classList.toggle('folded');$('unfold').hidden=!document.body.classList.contains('folded')}
 function optionsMenu(){
- const opts=[...(selected&&mode!=='map'?[['Get off','Walk beside this vehicle',()=>{const v=selected,p=v.obj.position;wander('walk',p.x+4*Math.cos(v.obj.rotation.y),p.z-4*Math.sin(v.obj.rotation.y))}]]:[]),['Ride the old 10','Guldheden via Gropegårdsgatan',()=>boardAt(lines.find(l=>l.n==='10H'))],['Surprise ride','R',surprise],['Walk','WASD · Shift to run',()=>wander('walk')],['Fly','Q up · Z down',()=>wander('fly')],['City tour','70 seconds',flyover],['Postcard','Save a picture · P',postcard],['Sound '+(sound?'on':'off'),'Engine and reminders',toggleSound],['Hide controls','H',fold],['Vehicle data',live?'Västtrafik estimates':'Simulation',feedDialog]];
+ const opts=[...(selected&&mode!=='map'?[['Get off','Walk beside this vehicle',()=>{const v=selected,p=v.obj.position;wander('walk',p.x+4*Math.cos(v.obj.rotation.y),p.z-4*Math.sin(v.obj.rotation.y))}]]:[]),['Ride the old 10','Guldheden via Gropegårdsgatan',()=>boardAt(lines.find(l=>l.n==='10H'))],['Surprise ride','R',surprise],['Walk','WASD · Shift to run',()=>wander('walk')],['Fly','Q up · Z down',()=>wander('fly')],['City tour','70 seconds',flyover],['Postcard','Save a picture · P',postcard],['Sound '+(sound?'on':'off'),'Engine and stop announcements',toggleSound],['Automatic lighting',manualLight==null?'Following the sun':'Restore local sunrise and sunset',()=>{manualLight=null;savePref('night',null);updateLight(true);toast('Automatic lighting on')}],['Hide controls','H',fold],['Vehicle data',live?'Västtrafik estimates':'Simulation',feedDialog]];
  dialog('Explore Göteborg','<div class="choices">'+opts.map(([title,desc])=>'<button><span>'+title+'<small>'+desc+'</small></span></button>').join('')+'</div>');
  all('.choices button').forEach((e,i)=>e.onclick=()=>{$('dialog').close();opts[i][2]()})
 }
-function projectReport(row){
- const lat=row.latitude,lon=row.longitude,dl=(lon-12)*rad,phi=lat*rad;
- return {x:1967.35+dl*Math.cos(phi)*6378137/Math.sqrt(1-.00669438*Math.sin(phi)**2),z:6398538.89-(6367449.146*phi-16038.509*Math.sin(2*phi)+16.833*Math.sin(4*phi)-.022*Math.sin(6*phi)+3195500*Math.sin(phi)*Math.cos(phi)*dl*dl)}
-}
-function projectLine(l,x,z){
- let closest=Infinity,d=0;
- for(let j=1;j<l.p.length;j++){
-  const [a,b]=l.p[j-1],dx=l.p[j][0]-a,dz=l.p[j][1]-b,t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1),r=Math.hypot(x-a-dx*t,z-b-dz*t);
-  if(r<closest){closest=r;d=l.dist[j-1]+t*(l.dist[j]-l.dist[j-1])}
- }
- return {closest,d}
-}
 function moveReport(v,t){
- const {obj,x,z,l}=v;
- obj.position.set(x,l.k==='ferry'?.58:groundAt(x,z)+.16,z);
+ if(v.missing)return;
+ const {obj,l}=v,oldX=v.x,oldZ=v.z;
+ stepFix(v,t,Date.now(),position);
+ let bearing;
+ if(v.matched){
+  const a=position(l,v.d-v.dir*6),b=position(l,v.d+v.dir*6);
+  bearing=Math.atan2(a.x-b.x,a.z-b.z)
+ }else if(Math.hypot(v.x-oldX,v.z-oldZ)>.001)bearing=Math.atan2(oldX-v.x,oldZ-v.z);
+ if(bearing!=null){
+  const diff=bearing-obj.rotation.y;
+  obj.rotation.y+=Math.atan2(Math.sin(diff),Math.cos(diff))*(v.oriented?1-Math.exp(-t*5):1);
+  v.oriented=true
+ }
+ obj.position.set(v.x,l.k==='ferry'?.58:groundAt(v.x,v.z)+.16,v.z);
  obj.visible=layers[l.k]&&!(mode==='driver'&&v===selected);
- obj.scale.setScalar(mode==='map'?clamp(zoom/490,1,1.9):1)
+ obj.scale.setScalar(mode==='map'?clamp(zoom/490,1,1.9):1);
+ if(l.k==='tram'&&v.matched)articulate(v);
+ else if(v.articulated){
+  for(let i=0;i<3;i++){obj.children[i].position.set(0,0,[0,-10,10][i]);obj.children[i].quaternion.identity()}
+ }
+ v.articulated=l.k==='tram'&&v.matched;
 }
 function removeCars(list){for(const v of list){scene.remove(v.obj);v.pin.remove()}}
 function feedUI(){
+ syncLayers();
  $('source').textContent=live?'VT estimates':'Simulation';$('playback').hidden=live;
  $('feed').title=live?'Västtrafik · operator estimates':'Vehicle data · simulation'
 }
 function useSimulation(msg){
- clearInterval(feedTimer);if(!live)return;choose(null);removeCars(vehicles);live=false;vehicles=simVehicles;for(const v of vehicles){scene.add(v.obj);pinbox.append(v.pin)}feedUI();if(msg)toast(msg)
+ sourceEpoch++;clearInterval(feedTimer);if(!live)return;choose(null);removeCars(vehicles);live=false;vehicles=simVehicles;for(const v of vehicles){scene.add(v.obj);pinbox.append(v.pin)}feedUI();if(msg)toast(msg)
 }
 function applyReports(data){
- const rows=data.positions.filter(r=>bodies[r.type]&&typeof r.line==='string'&&Number.isFinite(r.latitude)&&Number.isFinite(r.longitude)&&allowedProjected(r));
- if(!rows.length)throw Error('No matching vehicles in the map area.');
- if(!live){choose(null);removeCars(simVehicles);vehicles=[];live=true;feedUI()}
+ const rows=data.positions.filter(r=>r&&Object.hasOwn(bodies,r.type)&&typeof r.line==='string'&&Number.isFinite(r.latitude)&&Number.isFinite(r.longitude)&&allowedProjected(r));
+ if(!rows.length&&!live)throw Error('No matching vehicles in the map area.');
+ if(!live){if(selected)choose(null);removeCars(simVehicles);vehicles=[];live=true}
  const old=new Map(vehicles.map(v=>[v.id,v])),fleet=[];
+ const gap=data.asOf-data.previousAsOf;
+ const previous=new Map(gap>0&&gap<=30000&&Array.isArray(data.previous)?data.previous.map(r=>[r.id,r]):[]);
+ if(selected?.missing)old.set(selected.id,selected);
  for(const row of rows){
-  const {x,z}=projectReport(row);
   let v=old.get(row.id);old.delete(row.id);
   if(!v){
    const l=lines.find(l=>l.n===row.line&&l.k===row.type&&l.n!=='10H')||{n:row.line,k:row.type,d:[row.destination||'Unknown',row.destination||'Unknown'],s:[],p:[],unmapped:true};
    const obj=bodies[l.k].clone(),pin=document.createElement('button');scene.add(obj);pinbox.append(pin);
    pin.className='pin';pin.style.background=color(l);pin.style.color=ink(l);pin.innerHTML=icon(l.k)+escapeHTML(l.n);
-   v={id:row.id,l,obj,pin,dir:normal(row.destination).includes(normal(l.d[1]))?-1:1,velocity:0,odometer:0,j:0,stop:0,x,z};
+   const reverse=originIndex(l,row.destination)===0||normal(row.destination).includes(normal(l.d[1]));
+   v={id:row.id,l,obj,pin,dir:reverse?-1:1,velocity:0,odometer:0,j:0,stop:0};
    pin.onclick=()=>choose(v,true)
   }
-  const elapsed=(data.asOf-(v.at||data.asOf))/1000,distance=Math.hypot(x-v.x,z-v.z);
-  if(elapsed>0){v.velocity=distance/elapsed<42?distance/elapsed:0;v.odometer+=elapsed*v.velocity}
-  if(distance>3)v.obj.rotation.y=Math.atan2(v.x-x,v.z-z);
-  const {d,closest}=projectLine(v.l,x,z);
-  if(v.d!=null&&Math.abs(v.d-d)>12&&closest<80)v.dir=d>v.d?1:-1;
-  if(closest<80){const a=position(v.l,d-v.dir*8),b=position(v.l,d+v.dir*8);v.obj.rotation.y=Math.atan2(a.x-b.x,a.z-b.z)}
-  Object.assign(v,{report:row,x,z,d,matched:closest<80,at:data.asOf});moveReport(v,0);fleet.push(v)
+  v.missing=false;const firstFix=!v.fix;
+  const prev=previous.get(row.id);
+  if(firstFix&&prev&&allowedProjected(prev))setFix(v,{...row,latitude:prev.latitude,longitude:prev.longitude},data.previousAsOf);
+  setFix(v,row,data.asOf);
+  if(firstFix&&v.matched&&!v.rejoin){const p=position(v.l,v.d);v.x=p.x;v.z=p.z}
+  moveReport(v,0);fleet.push(v)
  }
- if(selected&&old.has(selected.id))choose(null);removeCars(old.values());vehicles=fleet;lastFeed=data;
+ if(selected&&old.has(selected.id)){
+  old.delete(selected.id);
+  if(!selected.missing)toast('Your vehicle left the Västtrafik feed · Holding its last position');
+  selected.missing=true;selected.velocity=0;selected.matched=false
+ }
+ removeCars(old.values());vehicles=fleet;lastFeed=data;feedUI();
  function allowedProjected(r){const {x,z}=projectReport(r);return x>-10200&&x<9800&&z>-11500&&z<10500}
 }
-async function connect(){
+let failure='',sourceEpoch=0;
+function expired(){useSimulation((failure||'Estimates out of date')+' · Simulation restored')}
+async function connect(requested){
  if(feedBusy)return;feedBusy=true;
+ const epoch=sourceEpoch;
  try{
-  if(location.protocol==='file:')throw Error('Open the companion server to use Västtrafik.');
   const res=await fetch('/api/positions',{cache:'no-store',signal:AbortSignal.timeout(20000)});
-  if(!res.headers.get('content-type')?.includes('application/json'))throw Error('This edition has no linked API server. Simulation is active.');
   const data=await res.json();
-  if(!data.configured){location.href='/setup';return}
-  if(!res.ok||!Array.isArray(data.positions)||!Number.isFinite(data.asOf)||Math.abs(Date.now()-data.asOf)>60000)throw Error('The provider has no fresh estimates.');
-  const first=!live;applyReports(data);if(first){toast('Västtrafik estimates · '+vehicles.length+' vehicles');clearInterval(feedTimer);feedTimer=setInterval(connect,20000)}
- }catch(e){if(!live)toast(e.message);else if(Date.now()-lastFeed.asOf>60000)useSimulation('Estimates expired · Simulation restored')}
- finally{feedBusy=false}
+  if(epoch!==sourceEpoch)return;
+  if(data.configured===false){
+   if(location.hostname==='127.0.0.1'&&location.port!=='18789'&&!requested)location.href='/setup';
+   else toast('Västtrafik is not configured · Simulation active');
+   return
+  }
+  if(!res.ok||!Array.isArray(data.positions))throw Error('unreachable');
+  if(!Number.isFinite(data.asOf)||Math.abs(Date.now()-data.asOf)>60000)throw Error('stale');
+  if(live&&data.asOf<=lastFeed.asOf)return;
+  const first=!live;applyReports(data);failure='';
+  if(first){
+   clearInterval(feedTimer);feedTimer=setInterval(()=>connect(),POLL_SECONDS*1000);
+   if(requested?.line){
+    const same=vehicles.find(v=>v.id===requested.id&&v.l.n===requested.line&&v.l.k===requested.type);
+    const v=same||vehicles.find(v=>v.l.n===requested.line&&v.l.k===requested.type&&v.dir===requested.dir)||vehicles.find(v=>v.l.n===requested.line&&v.l.k===requested.type);
+    if(v){choose(v,true);restoreView(requested);toast(same?'Västtrafik estimate · Shared ride':requested.id?'Shared vehicle unavailable · Showing another estimate':'Västtrafik estimate · '+target(v))}
+    else toast('No current estimate for this line')
+   }else toast('Västtrafik estimates · '+vehicles.length+' vehicles')
+  }
+ }catch(e){
+  if(epoch!==sourceEpoch)return;
+  failure=e.message==='stale'?'Estimates out of date':e.message.startsWith('No matching')?'No vehicles in the map area':'Västtrafik unreachable';
+  if(!live)toast(failure+' · Simulation active');
+  else if(Date.now()-lastFeed.asOf>60000)expired();
+  else toast(failure+' · Retrying')
+ }finally{feedBusy=false}
 }
 function feedDialog(){
- const status=live?vehicles.length+' estimates fetched at '+new Date(lastFeed.asOf).toLocaleTimeString()+'. '+(lastFeed.unavailableModes.length?'Unavailable modes include '+lastFeed.unavailableModes.join(', ')+'. ':'')+(lastFeed.truncatedModes.length?'Results capped for '+lastFeed.truncatedModes.join(', ')+'.':''):'The positions, speeds and clock are simulated. You can switch to Västtrafik estimates when the local server is configured.';
- dialog('Vehicle data','<p>'+status+'</p><p>Västtrafik estimates locations between reported stops. These positions can differ from on-board GPS. The companion server needs a registered <a href="https://developer.vasttrafik.se/apis/13/v4" target="_blank" rel="noopener">Planera Resa v4</a> application.</p><button class="cta" id="linkFeed">'+(live?'Return to simulation':'Use Västtrafik estimates')+'</button>');
- click('linkFeed',()=>{$('dialog').close();if(live)useSimulation();else connect()})
+ const status=live?vehicles.length+' estimates fetched at '+new Date(lastFeed.asOf).toLocaleTimeString('sv-SE',{timeZone:'Europe/Stockholm'})+'. '+(lastFeed.unavailableModes?.length?'Unavailable modes include '+lastFeed.unavailableModes.join(', ')+'. ':'')+(lastFeed.truncatedModes?.length?'Results capped for '+lastFeed.truncatedModes.join(', ')+'.':''):'The positions, speeds and clock are simulated. You can switch to Västtrafik estimates when the local server is configured.';
+ dialog('Vehicle data','<p>'+escapeHTML(status)+'</p><p>Trams, buses and ferries only. Commuter and regional trains are outside this map. All Västtrafik positions are estimates (0% measured GPS). Arrival times use matched operator reports when available, otherwise route distance and modelled speed. Platform assignments are approximate.</p><p>Motion is shown about 20 seconds behind the feed to smooth the gaps between reports. Västtrafik estimates locations between reported stops. These positions can differ from on-board GPS. The companion server needs a registered <a href="https://developer.vasttrafik.se/apis/13/v4" target="_blank" rel="noopener">Planera Resa v4</a> application.</p><button class="cta" id="linkFeed">'+(live?'Return to simulation':'Use Västtrafik estimates')+'</button>');
+ click('linkFeed',()=>{$('dialog').close();if(live)useSimulation();else if(selected?.l.n==='10H'&&mode!=='map')toast('Historic 10H is simulation only');else connect(selected&&selected.l.n!=='10H'?{line:selected.l.n,type:selected.l.k,dir:selected.dir,ride:mode,view:seatType}:undefined)})
 }
-function describe(v){return v&&{id:v.id,line:v.l.n,type:v.l.k,destination:target(v),x:v.obj.position.x,z:v.obj.position.z,speed:v.stop?0:v.velocity,stop:v.stop?v.station:next(v)?.[1]||'',distance:v.odometer,source:v.report?'live':'simulation'}}
+function describe(v){return v&&{id:v.id,line:v.l.n,type:v.l.k,destination:target(v),x:v.obj.position.x,z:v.obj.position.z,speed:v.stop?0:v.velocity,stop:v.stop?v.station:next(v)?.[1]||'',next:next(v)?.[1],distance:v.odometer,offset:deviation(v),at:v.at,source:v.report?'live':'simulation'}}
 function advance(t,dt){
  if(tour){if(paused)tour+=dt*1000;else touring(t)}if(free()&&!document.querySelector('dialog[open]'))motionKeys(dt);
  trips.update(dt);
- if(live&&Date.now()-lastFeed.asOf>60000)useSimulation('Estimates expired · Simulation restored');
+ if(live&&Date.now()-lastFeed.asOf>60000)expired();
+ if(selected?.missing&&Date.now()-selected.at>=60000){
+  const v=selected;focus.copy(v.obj.position);choose(null);toast('Vehicle no longer available')
+ }
  const v=selected,velocity=v&&!v.stop?v.velocity:0;
  if(volume){volume.gain.setTargetAtTime(sound&&v&&mode!=='map'&&(live||!paused)?.028:0,audioCtx.currentTime,.12);hum.frequency.setTargetAtTime(58+velocity*8,audioCtx.currentTime,.16)}
- if(t-lastGraph<500)return;lastGraph=t;sightings();
- $('alarm').hidden=!reminder||!v;
+ if(t-lastGraph<500)return;lastGraph=t;refreshBoard();sightings();
+ $('alarm').hidden=!reminder||!v||!!(v.report&&!v.matched);
  if(!v)return;
- if(reminder){
+ const station=next(v)?.[1];
+ if(sound&&mode!=='map'&&!replay&&station&&station!==announced&&window.speechSynthesis){
+  announced=station;
+  const message=new SpeechSynthesisUtterance('Nästa hållplats, '+station);
+  message.lang='sv-SE';window.speechSynthesis.cancel();window.speechSynthesis.speak(message)
+ }
+ if(reminder&&(!v.report||v.matched)){
   const dist=Math.abs(reminder.d-v.d);
   if(!reminder.alerted&&dist<180){chime();reminder.alerted=true;toast('Approaching '+reminder.name)}
   $('alarm').textContent=reminder.name+' · '+(dist<25?'Here':metres(dist))+'  ×';
   if(dist>180&&(reminder.dir!==v.dir||reminder.alerted))reminder=null
  }
  if(!paused||live)historyPoints.push(velocity);if(historyPoints.length>80)historyPoints.shift();
- $('velocity').textContent=Math.round(velocity*3.6)+' km/h';
+
  const c=$('speedGraph').getContext('2d');c.clearRect(0,0,216,42);c.beginPath();c.strokeStyle='#7fbaff';c.lineWidth=3;
  historyPoints.forEach((v,i)=>c.lineTo(216-(historyPoints.length-1-i)*2.7,40-2.1*Math.min(18,v)));c.stroke()
 }
 function initializeTrips(data){
- simVehicles=vehicles;indexStops();feedUI();trips=initActivities({getGeography:()=>data,getVehicles:()=>vehicles.map(describe),getSelected:()=>describe(selected),select:id=>choose(vehicles.find(v=>v.id===id),true),ride:boardById,focus:go,getCenter:center,getStops:()=>places,getTime:()=>document.querySelector('time').textContent,getMode:()=>mode,setPaused:p=>{if(p!==paused&&!live)$('pause').click()},toast,walk:(x,z)=>wander('walk',x,z)});
- if(pref('night',false))$('night').click();
+ simVehicles=vehicles;indexStops();feedUI();trips=initActivities({getGeography:()=>data,getVehicles:()=>vehicles.map(describe),getSelected:()=>describe(selected),select:id=>choose(vehicles.find(v=>v.id===id),true),ride:boardById,focus:go,getCenter:center,getStops:()=>places,getTime:()=>document.querySelector('time').textContent,getMode:()=>mode,platform,platformArrivals:id=>{
+  const p=places.find(p=>p.id===id);
+  return p?arrivals(vehicles,p).filter(a=>a.v.l.k==='tram').map(a=>({...describe(a.v),remaining:a.distance})):[]
+ },leavePlatform:leaveFree,setPaused:p=>{if(p!==paused&&!live)$('pause').click()},toast,walk:(x,z)=>wander('walk',x,z)});
+ updateLight(true);
  click('trips',()=>trips.open());click('search',searchStops);click('plan',overview);click('more',optionsMenu);click('share',shareRide);click('feed',feedDialog);click('unfold',fold);click('alarm',()=>{reminder=null;$('alarm').hidden=true});
  click('board',closestRide);click('return',leaveFree);
  click('passenger',()=>{ride('driver');seatType='passenger';$('driver').classList.remove('active');$('passenger').classList.add('active')});
@@ -448,35 +667,62 @@ function initializeTrips(data){
   if(cmd[k]){e.preventDefault();cmd[k]()}
  });
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>keys.clear());
- const q=new URLSearchParams(location.search),l=lines.find(l=>l.n===q.get('line')),p=places.find(p=>p.name===q.get('stop')&&(!q.has('id')||String(p.id)===q.get('id')));
+ const q=new URLSearchParams(location.search);
+ const l=lines.find(l=>l.n===q.get('line')&&(!q.has('type')||l.k===q.get('type')));
+ const p=places.find(p=>p.name===q.get('stop')&&(!q.has('id')||p.id===q.get('id')||p.legacy===Number(q.get('id'))));
+ const requested={line:q.get('line'),type:q.get('type')||l?.k,id:q.get('vehicle'),dir:q.get('dir')==='-1'?-1:1,view:q.get('view'),ride:q.get('ride')};
+ if(q.has('from')&&(!l||originIndex(l,q.get('from'))<0)){
+  choose(null);toast('Unknown stop on this line · '+q.get('from'));return
+ }
  if(l){
-  const i=l.s.findIndex(s=>normal(s[1])===normal(q.get('from')));
-  if(i>=0||q.get('from')==='Guldheden')boardAt(l,Math.max(i,0),1,q.get('ride')==='driver'?'driver':'follow');
-  else{const v=vehicles.find(v=>v.l===l);if(q.has('metres'))v.d=clamp(Number(q.get('metres'))||0,0,l.len);v.dir=q.get('dir')==='-1'?-1:1;move(v,0);choose(v,true);if(['driver','follow'].includes(q.get('ride')))ride(q.get('ride'))}
+  if(q.has('from')){
+   boardAt(l,originIndex(l,q.get('from')),requested.dir);
+   if(l.n!=='10H')toast('Starting in simulation · '+selected.station)
+  }else{
+   const v=vehicles.find(v=>v.l===l);
+   if(q.has('metres'))v.d=clamp(Number(q.get('metres'))||0,0,l.len);
+   v.dir=requested.dir;move(v,0);choose(v,true)
+  }
+  restoreView(requested)
  }else if(p)watchStop(p);
- if(q.has('flyover')){if(['night','day'].includes(q.get('flyover'))&&night!==(q.get('flyover')==='night'))$('night').click();flyover()}
- if(q.get('source')==='operator')connect();
- else if(q.get('source')!=='simulation'&&!q.has('line')&&!q.has('activity')&&!q.has('flyover')&&location.protocol!=='file:'){
+ else if(q.has('line')){choose(null);if(q.get('source')!=='operator')toast('Unknown line · '+q.get('line'))}
+ if(q.has('flyover')){
+  if(['night','day'].includes(q.get('flyover'))){manualLight=q.get('flyover')==='night';updateLight(true)}
+  flyover()
+ }
+ if(q.get('source')==='operator'&&q.get('line')!=='10H')connect(requested.line?requested:{});
+ else if(q.get('source')!=='simulation'&&!q.has('line')&&location.protocol!=='file:'){
   fetch('/api/config',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(cfg=>{if(cfg?.configured&&mode==='map'&&!live)connect()}).catch(()=>{})
  }
- if(q.get('view')==='passenger'&&selected)$('passenger').click();
- if(q.get('view')==='side'&&selected)$('seat').click();
- if(q.get('activity')==='quiz')trips.open('quiz')
+ if(['quiz','spot','race','music','dispatch','ticket','daily','stamps'].includes(q.get('activity')))trips.open(q.get('activity'))
+}
+function restoreView(r){
+ if(r.view==='passenger')$('passenger').click();
+ else if(r.view==='side')$('seat').click();
+ else if(['driver','follow'].includes(r.ride))ride(r.ride)
 }
 
 async function start(){
- const [data,dem]=await Promise.all([fetch('city.json').then(r=>r.json()),fetch('terrain.bin').then(r=>r.arrayBuffer()).then(buf=>new Int16Array(buf))]);lines=data.lines;
+ const [data,dem,extra]=await Promise.all([fetch('city.json').then(r=>r.json()),fetch('terrain.bin').then(r=>r.arrayBuffer()).then(buf=>new Int16Array(buf)),fetch('network.json').then(r=>r.json())]);network=extra;lines=[...data.lines,...extra.lines];
  $('status').textContent='Loading municipal imagery…';
  renderer=new T.WebGLRenderer({canvas:el,antialias:true,powerPreference:'high-performance'});scene=new T.Scene();scene.background=new T.Color(0xd9e8ef);scene.fog=new T.Fog(0xd9e8ef,950,2400);cam=new T.PerspectiveCamera(40,1,.35,7300);
  cabin=initCabin(cam,scene);resize();window.addEventListener('resize',resize);
- light=await world(data,scene,renderer,dem);buildVehicles();initLabels();controls();choose(vehicles.find(v=>v.l.n==='10H'));home();initializeTrips(data);
+ light=await world(data,scene,renderer,dem);buildVehicles();streets=streetNetwork(lines,position,scene);initLabels();controls();choose(vehicles.find(v=>v.l.n==='10H'));home();initializeTrips(data);
  let last=performance.now(),upd=0;
  function animate(t){
   dt=clamp((t-last)/1000,0,.2);last=t;
-  const delta=paused?0:dt*speed;sim=(sim+delta)%86400;
-  for(const v of vehicles)move(v,v.report?dt:delta);advance(t,dt);
-  if(t>upd){upd=t+200;document.querySelector('time').textContent=live?new Date().toLocaleTimeString('sv-SE',{timeZone:'Europe/Stockholm',hour:'2-digit',minute:'2-digit'}):new Date(sim*1000).toISOString().slice(11,16);updateCard()}
-  camera();pins();const track=mode==='map'||free()?focus:selected.obj.position;light.update(track.x,track.z,mode==='map'?zoom:200,dt,delta);renderer.render(scene,cam);requestAnimationFrame(animate)
+  const delta=live?dt:paused?0:dt*speed;sim=live?Date.now():sim+delta*1000;
+  for(const v of vehicles)move(v,v.report?dt:delta);advance(t,dt);recorder(t);
+  if(t>upd){
+   upd=t+200;
+   const minute=Math.floor(sim/60000);
+   if(lastMinute!==minute){
+    lastMinute=minute;updateLight();
+    document.querySelector('time').textContent=new Date(stockholmTime(new Date(sim))*1000).toISOString().slice(11,16)
+   }
+   updateCard()
+  }
+  camera();pins();const track=mode==='map'||free()?focus:(replay?.car||selected).obj.position;streets(track.x,track.z,mode!=='map'||zoom<420);light.update(track.x,track.z,mode==='map'?zoom:200,dt,delta,vehicles);renderer.render(scene,cam);requestAnimationFrame(animate)
  }
  animate(last);$('load').hidden=true
 }

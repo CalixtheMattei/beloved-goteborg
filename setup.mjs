@@ -25,7 +25,9 @@ export function localApp({port,createFeed,createHandler,file=resolve(here,'.env.
  const env=preset?environment:existing?parseEnv(readFileSync(file,'utf8')):{};
  let busy=false,feed=fields.every(key=>env[key]?.trim())?createFeed({env}):null;
  let summary={configured:!!feed,source:preset?'environment':feed?'local file':'none'};
- const serve=createHandler({feed:()=>feed?feed():{error:'not_configured',configured:false,positions:[]}});
+ const publicFeed=()=>feed?feed():{error:'not_configured',configured:false,positions:[]};
+ publicFeed.arrivals=area=>feed?.arrivals?.(area);
+ const serve=createHandler({feed:publicFeed});
  return createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');

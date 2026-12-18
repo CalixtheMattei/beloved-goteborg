@@ -45,3 +45,66 @@ header strong{white-space:nowrap}
  header .tag{display:none}
 }
 @media(max-width:365px){header .logo{display:none}header strong{font-size:.96rem}header strong span{font-size:.66rem}}
+
+#filters{top:calc(var(--edge) + 128px);left:var(--edge);display:flex;gap:2px;padding:5px}
+#filters button{padding:0 10px;height:36px;font-size:.85rem;gap:5px}
+#filters span{font-size:.77rem;color:#b8cfea;font-variant-numeric:tabular-nums}
+#filters [aria-pressed=true],.result[aria-selected=true]{background:#23599c}
+#filters [aria-pressed=true] span{color:white}
+#watch{max-height:calc(100dvh - 230px);overflow:auto}
+#watch .row b{margin-left:auto;color:#93c4ff}
+#watch small{margin-top:4px}
+#query+small{margin-top:8px}
+#query{position:sticky;top:66px;z-index:1}
+.result{scroll-margin:120px 0}
+#distance{color:#91c5ff;white-space:nowrap;margin-top:1px}
+#speedGraph{min-width:0;flex:1}
+#velocity{font-size:.79rem}
+#stopTitle{font-size:.83rem}
+#nextStop{overflow-wrap:anywhere}
+.ride-tools{display:none;justify-content:space-between;margin-bottom:8px}
+.ride-tools button{color:#a7cef9;font-size:.83rem;min-height:32px}
+.riding .ride-tools{display:flex}
+.riding #filters,.folded #filters,body:has(#wander:not([hidden])) #filters{display:none}
+.riding.compact #card :is(.dest,#telemetry,.actions){display:none}
+.riding.compact .next{padding-right:34px}
+.riding.compact .ride-tools{margin:0}
+.replaying #replay{color:#ffda76}
+.replaying #card .actions,.replaying #share,.replaying #speedGraph{display:none}
+.replaying #kind:before{content:'Replay · 4×   ';color:#ffda76}
+@media (pointer:coarse),(max-width:640px){
+ #quick button,#filters button,#view button,#playback button,#browse,#about,#night,.square,.close,.pin,#share,.ride-tools button,.actions button,#feed,#wander button,#gbg-trips button,#gbg-overview button,#dialog button,#watch button{min-width:44px;min-height:44px}
+ #gbg-trips .gt-head .gt-icon{height:44px;width:44px}
+ #filters{top:132px;padding:3px;max-width:calc(100vw - 24px)}
+ #filters button{padding:0 7px;font-size:.8rem;flex:auto;gap:4px}
+ #filters span{font-size:.73rem}
+ #view{top:133px}
+ #tools{bottom:320px}
+ .riding #tools{bottom:365px}
+ .riding.compact #tools{bottom:214px}
+ #card .close,#watch .close{top:6px;right:6px}
+ #card .dest{padding-right:36px}
+ #quick{padding:3px}
+ #toast{top:190px}
+ #card .ride-tools,#card #telemetry{margin:0}
+ #watch{max-height:calc(100dvh - 270px);width:calc(100% - 78px)}
+ .pin{padding:0 8px}
+}
+@media(max-width:390px){header .logo{display:none}header strong{font-size:.96rem}#filters button{padding:0 5px}}
+@media(max-width:355px){#about{display:none}#filters button{font-size:.74rem;padding:0 3px}}
+@media(max-height:760px){#tools .stack,#compass{display:none}#card{max-height:calc(100dvh - 275px);overflow:auto}}
+@media(max-height:540px){
+ #filters{top:auto;bottom:12px;left:auto;right:12px}
+ #tools{display:none}#card,.riding #card{max-height:calc(100dvh - 151px);bottom:12px;width:255px}
+ #playback{bottom:72px;right:12px}#view{top:76px;right:12px;left:auto;transform:none}
+ #watch{max-height:calc(100dvh - 150px);bottom:12px}
+}
+#schedule{margin:0 0 7px;color:#ffda76}
+#card .next>span:nth-child(2){flex:0 0 76px}
+#card .next strong{flex:1;min-width:0;hyphens:auto}
+#card .next .target{flex:none}
+body:has(#gbg-trips.platform[open]) :is(#top,#quick,#playback,#tools,#filters,#toast,body>header){visibility:hidden}
+@media(max-width:640px){
+ #alarm{top:192px;max-width:calc(100vw - 80px);white-space:normal}
+ body:has(#alarm:not([hidden])) #toast{top:250px;max-width:calc(100vw - 96px)}
+}

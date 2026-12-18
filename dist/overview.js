@@ -16,7 +16,7 @@ export function openOverview({lines, selected, vehicles = [], focus, board, posi
     #gbg-overview::backdrop{background:#09142788;backdrop-filter:blur(4px)}
     #gbg-overview *{box-sizing:border-box}
     #gbg-overview [hidden]{display:none!important}
-    #gbg-overview :is(button,select){font:650 14px/1.2 DM,system-ui,sans-serif;height:42px;
+    #gbg-overview :is(button,select){font:650 14px/1.2 DM,system-ui,sans-serif;height:44px;
       border-radius:11px;padding:0 14px;color:#f6faff;background:#233550;min-width:0;
       border:1px solid #ffffff12;cursor:pointer;white-space:nowrap;margin:0}
     #gbg-overview button{display:inline-flex;align-items:center;justify-content:center;flex:none}
@@ -27,7 +27,7 @@ export function openOverview({lines, selected, vehicles = [], focus, board, posi
     #gbg-overview .go-top,#gbg-overview .go-bottom{display:flex;align-items:center;gap:10px;padding:14px 17px}
     #gbg-overview #go-title{font:720 21px/1.2 DM,system-ui,sans-serif;letter-spacing:-.4px;margin:0 auto 0 0}
     #gbg-overview #go-line{width:min(42vw,420px)}
-    #gbg-overview .go-icon{padding:0;width:42px;font-size:23px}
+    #gbg-overview .go-icon{padding:0;width:44px;font-size:23px}
     #gbg-overview .go-stage{position:relative;overflow:hidden;isolation:isolate;min-width:0;background:#233950}
     #gbg-overview canvas{display:block;width:100%;height:100%;position:absolute;inset:0;cursor:crosshair;touch-action:none}
     #gbg-overview canvas:active{cursor:grabbing}
@@ -87,7 +87,7 @@ export function openOverview({lines, selected, vehicles = [], focus, board, posi
     <div id="go-detail" role="status"></div>
     <select id="go-stop" aria-label="Choose a stop"></select>
     <button id="go-focus" type="button">View in 3D</button>
-    <button id="go-board" type="button">Board here</button>
+    <button id="go-board" type="button">Board approaching</button>
   </div>`;
   document.body.append(dialog);
   const el = q => dialog.querySelector(q);
@@ -115,7 +115,7 @@ export function openOverview({lines, selected, vehicles = [], focus, board, posi
   lines.forEach((l,i) => {
     ranges.set(l,bounds([l]));
     const title = l.historical ? 'Historic 10 · Guldheden – Biskopsgården' :
-      modeNames[l.k]+' '+l.n+' · '+l.d[1]+' – '+l.d[0];
+      modeNames[l.k]+' '+l.n+(l.segment?' · Local segment':'')+' · '+l.d[1]+' – '+l.d[0];
     linePicker.add(new Option(title,String(i)));
   });
   function redraw() {
@@ -233,8 +233,8 @@ export function openOverview({lines, selected, vehicles = [], focus, board, posi
       let near=0;
       if(l===selected?.l) l.s.forEach(([d],i)=>{if(Math.abs(d-selected.d)<Math.abs(l.s[near][0]-selected.d))near=i});
       chooseStop(near,false);
-      detail.textContent=(l.historical?'Historic · ':'')+(l.len/1000).toFixed(1)+' km · '+l.s.length+' stops';
-      key.textContent='Select a stop to board';
+      detail.textContent=(l.historical?'Historic · ':l.segment?'Local segment · ':'')+(l.len/1000).toFixed(1)+' km · '+l.s.length+' stops';
+      key.textContent='Select a stop to find an approaching ride';
     } else {
       detail.textContent='Choose a route on the map or tap elsewhere to open the city in 3D.';
       key.innerHTML=Object.entries(modeNames).map(([k,n])=>'<span><i style="--swatch:'+colors[k]+'"></i>'+n+'</span>').join('');

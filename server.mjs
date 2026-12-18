@@ -15,6 +15,11 @@ const BOUNDS={lowerLeftLat:57.615,lowerLeftLong:11.805,upperRightLat:57.805,uppe
 const MAX_RESULTS=200;
 const CACHE_MS=15_000;
 const HERE=fileURLToPath(new URL('.',import.meta.url));
+// Only modelled stop areas can be queried. No provider URLs, journey
+// references, or arbitrary query parameters are accepted from the browser.
+const areaIds=new Set(Object.values(JSON.parse(await readFile(resolve(HERE,'dist/network.json'),'utf8')).refs)
+ .flatMap(rows=>rows.map(([area])=>area).filter(Boolean)));
+const tripId=(type,ref)=>type+'-'+createHash('sha256').update(ref).digest('hex').slice(0,24);
 const MIME={
   '.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
   '.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8',
@@ -37,7 +42,7 @@ function parsePosition(row,type){
   const destination=text(row.directionDetails?.shortDirection,120)||text(row.direction,120)||text(row.directionDetails?.fullDirection,120);
   // Missing references cannot reliably identify the same trip between polls.
   const ref=text(row.detailsReference,8192)||JSON.stringify([line,destination,latitude,longitude]);
-  const id=type+'-'+createHash('sha256').update(ref).digest('hex').slice(0,24);
+  const id=tripId(type,ref);
   // This flag describes a short-notice service. It does not certify fresh telemetry.
   const isRealtimeJourney=typeof row.line.isRealtimeJourney==='boolean'?row.line.isRealtimeJourney:null;
   return {id,line,type,destination,latitude,longitude,isRealtimeJourney};
@@ -105,19 +110,67 @@ export function createFeed({env=process.env,fetchImpl=globalThis.fetch,now=Date.
         for(const row of result.value.positions)if(!seen.has(row.id)){seen.add(row.id);positions.push(row)}
       });
       if(unavailableModes.length===MODES.length)return empty('provider_unavailable');
-      return {configured,asOf,positions,unavailableModes,truncatedModes};
+      return {configured,asOf,positions,unavailableModes,truncatedModes,hasArrivals:true};
     }catch{return empty('provider_unavailable')}
   }
-  return async()=>{
+  async function positions(){
     if(!configured)return empty('not_configured');
     if(cached && now()<expires)return cached;
     if(now()<retryAt)return empty('provider_unavailable');
     if(!pending)pending=refresh().then(out=>{
+      if(cached?.asOf&&out.asOf>cached.asOf&&out.asOf-cached.asOf<=30_000){
+        const previous=new Map(cached.positions.map(p=>[p.id,p]));
+        out.previousAsOf=cached.asOf;
+        out.previous=out.positions.flatMap(({id,type,line})=>{
+          const p=previous.get(id);
+          return p?.type===type&&p.line===line?[{id,latitude:p.latitude,longitude:p.longitude}]:[]
+        });
+      }
       cached=out;expires=now()+CACHE_MS;
       return out;
     }).finally(()=>{pending=null});
     return pending;
+  }
+  // On-demand timetable comparisons for a selected ride or watched stop.
+  // Never infer trip identity from a public line number and direction.
+  const boards=new Map();
+  let nextBoard=0;
+  positions.arrivals=async area=>{
+    const time=now();
+    if(!configured||!areaIds.has(area)||time<retryAt)return null;
+    const prev=boards.get(area);
+    if(prev&&prev.expires>time)return prev.promise;
+    if(time<nextBoard)return null;
+    nextBoard=time+3000;
+    for(const [id,b] of boards)if(b.expires<=time)boards.delete(id);
+    const promise=(async()=>{
+      try{
+        const access=await token();
+        const response=await request(API+'/pr/v4/stop-areas/'+area+'/arrivals',{
+          headers:{Authorization:'Bearer '+access.value,Accept:'application/json'}
+        });
+        if(!response.ok)return null;
+        const body=await response.json();
+        if(!Array.isArray(body.results))return null;
+        const arrivals=[];
+        for(const row of body.results.slice(0,200)){
+          if(!row||row.isArrivalCancelled||row.isCancelled||row.isPartCancelled)continue;
+          const ref=text(row.detailsReference,8192);
+          const type=row.serviceJourney?.line?.transportMode;
+          const planned=Date.parse(row.plannedTime),estimated=Date.parse(row.estimatedTime);
+          if(!ref||!MODES.includes(type)||!Number.isFinite(planned)||!Number.isFinite(estimated))continue;
+          const id=tripId(type,ref);
+          if(!cached?.positions.some(v=>v.id===id))continue;
+          const point=text(row.stopPoint?.gid,16);
+          arrivals.push({id,planned,estimated,point:/^9022\d{12}$/.test(point)?point:null})
+        }
+        return {asOf:time,arrivals}
+      }catch{return null}
+    })();
+    boards.set(area,{promise,expires:time+20000});
+    return promise
   };
+  return positions;
 }
 
 export function createHandler({dist=resolve(HERE,'dist'),feed=createFeed()}={}){
@@ -136,10 +189,16 @@ export function createHandler({dist=resolve(HERE,'dist'),feed=createFeed()}={}){
       const raw=req.url.split('?',1)[0],path=decodeURIComponent(raw);
       if(!path.startsWith('/') || path.startsWith('//') || /[\0\\]/.test(path) ||
           path.split('/').some(piece=>piece.startsWith('.')))return send(404,'Not found');
-      if(path==='/api/positions'){
+      if(path==='/api/positions'||path==='/api/arrivals'){
         if(req.method!=='GET')return send(405,'Method not allowed');
         if((req.headers.origin && req.headers.origin!=='http://'+host) ||
            (req.headers['sec-fetch-site']&&!['none','same-origin'].includes(req.headers['sec-fetch-site'])))return send(403,'Forbidden');
+        if(path==='/api/arrivals'){
+          const area=new URL(req.url,'http://localhost').searchParams.get('area');
+          if(!areaIds.has(area))return send(404,'Unknown stop area');
+          const board=await feed.arrivals?.(area);
+          return send(200,JSON.stringify(board??{asOf:null,arrivals:[]}),'application/json; charset=utf-8')
+        }
         const result=await feed();
         return send(result.error?(result.configured?502:503):200,JSON.stringify(result),'application/json; charset=utf-8');
       }

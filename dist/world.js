@@ -41,6 +41,12 @@ function walls(){
  vec3 base=diffuseColor.rgb;
 
  float ledge=(1.-smoothstep(.012,.036,box.y-.44))*.14;
+ // Vary masonry, storefront trim, recessed entries and balcony rails by block.
+ float detail=1.-smoothstep(.028,.12,a);
+ vec2 brick=vec2(pos.x*8.,pos.y*20.);
+ brick.x+=.5*mod(floor(brick.y),2.);
+ float mortar=1.-smoothstep(.015,.07,min(fract(brick.x),fract(brick.y)));
+ base=mix(base,base*.79+vec3(.11,.065,.037)+.07*mortar,detail*step(style,.46));
  base*=1.-ground*.28;
  base*=.88+ledge;
  base*=.94+.08*rand2(floor(vec2(wp.x+wp.z,wp.y)*11.));
@@ -49,7 +55,17 @@ function walls(){
  vec3 glassCol=mix(vec3(.038,.063,.078),vec3(.16,.27,.34),reflected)*(.6+rand*.75);
  base=mix(base,glassCol,win);
  base=mix(base,vec3(.43,.42,.38),min(1.,mullion)*win*.78);
- base*=.53+.47*smoothstep(0.,2.2,pos.y);
+ float entry=ground*step(.73,rand2(vec2(floor(pos.x),style)));
+ float door=entry*rect(vec2(box.x,abs(fract(pos.y)-.36)),vec2(.26,.36),a);
+ base=mix(base,vec3(.045,.079,.095),door);
+ float trim=ground*rect(vec2(box.x,abs(fract(pos.y)-.865)),vec2(.49,.075),a);
+ base=mix(base,mix(vec3(.09,.17,.16),vec3(.41,.1,.047),step(.51,style)),trim);
+ float rail=step(.24,style)*step(style,.72)*(1.-ground)*step(.42,rand2(vec2(floor(pos.x),style)));
+ float bars=rect(vec2(box.x,abs(fract(pos.y)-.19)),vec2(.39,.14),a);
+ float slat=1.-smoothstep(.02,.13,abs(fract(pos.x*13.)-.5));
+ float rim=rect(vec2(box.x,abs(fract(pos.y)-.32)),vec2(.39,.019),a);
+ base=mix(base,vec3(.075,.085,.09),detail*rail*max(rim,bars*slat));
+ base*=.68+.32*smoothstep(0.,2.2,pos.y);
  diffuseColor.rgb=base;
  float lit=step(.65,rand)*win*(1.-min(1.,mullion)*.85);
  totalEmissiveRadiance+=night*lit*mix(vec3(.73,.32,.073),vec3(1.,.75,.39),rand);
@@ -115,18 +131,21 @@ function streetscape(scene,data){
  }
  const cube=new T.BoxGeometry(),sphere=new T.IcosahedronGeometry(1,0),temp=new T.Object3D();
  function part(geo,col,count){const mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial({color:col}),count);mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.castShadow=false;scene.add(mesh);return mesh}
- const people=[part(cube,0xffffff,walkers.length),part(sphere,0xbd896a,walkers.length),part(cube,0x29303c,walkers.length*2)];
+ const people=[part(cube,0xffffff,walkers.length),part(sphere,0xbd896a,walkers.length),part(cube,0x29303c,walkers.length*2),part(cube,0xffffff,walkers.length*2),part(cube,0x202534,walkers.length*2)];
  const cars=[part(cube,0xffffff,drivers.length),part(cube,0x293b4e,drivers.length),part(cube,0xffffff,drivers.length),part(cube,0x20232b,drivers.length*2),part(cube,0xffdfaa,drivers.length*2)];
  function place(obj,idx,x,y,z,yaw,w,h,d,c,tilt=0){temp.position.set(x,y,z);temp.rotation.set(tilt,yaw,0,'YXZ');temp.scale.set(w,h,d);temp.updateMatrix();obj.setMatrixAt(idx,temp.matrix);if(c)obj.setColorAt(idx,c)}
- let clock=0;
- return function(cx,cz,range,delta){
-  clock+=delta;
+ return function(cx,cz,range,delta,vehicles){
+  // Yield to the length of an approaching tram, including in the cab
+  // where the rider's own exterior mesh is intentionally hidden.
+  const trams=vehicles.filter(v=>v.l.k==='tram'&&Math.hypot(v.obj.position.x-cx,v.obj.position.z-cz)<770)
+   .map(({obj})=>({p:obj.position,s:Math.sin(obj.rotation.y),c:Math.cos(obj.rotation.y)}));
   for(let drive of [0,1]){
    const batch=drive?cars:people,actors=drive?drivers:walkers;
    let id=0;
    for(let a of actors){
     const {ds,p,len,dir,side,color}=a;
-    const d=(a.d+clock*a.speed)%len,s=dir===1?d:len-d;
+    const d=a.d=(a.d+delta*(a.pace??a.speed))%len,s=dir===1?d:len-d;
+    a.pace=a.speed;
     let j=1;while(ds[j]<s&&j<p.length-1)j++;
     let u=p[j][0]-p[j-1][0],v=p[j][1]-p[j-1][1],q=ds[j]-ds[j-1]||1,f=(s-ds[j-1])/q;
     let x=p[j-1][0]+u*f-dir*v*side/q,z=p[j-1][1]+v*f+dir*u*side/q;
@@ -134,6 +153,15 @@ function streetscape(scene,data){
     let h=groundAt(x,z);if(h<.9)continue;
     const theta=Math.atan2(dir*u,dir*v),w=Math.sin(theta),b=Math.cos(theta);
     if(drive){
+     for(const tram of trams){
+      const dx=tram.p.x-x,dz=tram.p.z-z;
+      if(Math.abs(dx)>37||Math.abs(dz)>37||Math.abs(tram.p.y-h)>3)continue;
+      const along=dx*w+dz*b,across=dx*b-dz*w;
+      const align=Math.abs(tram.s*w+tram.c*b);
+      if(Math.abs(across)>3.2+15*Math.abs(tram.s*b-tram.c*w)||along<0)continue;
+      const gap=along-5-15*align;
+      a.pace=Math.min(a.pace,clip(gap*.6,0,a.speed))
+     }
      place(batch[0],id,x,h+.64,z,theta,1.8,.78,4.36,color);
      place(batch[1],id,x-w*.15,h+1.19,z-b*.15,theta,1.64,.52,2.77);
      place(batch[2],id,x-w*.21,h+1.48,z-b*.21,theta,1.6,.1,2.34,color);
@@ -148,7 +176,9 @@ function streetscape(scene,data){
      place(batch[1],id,x,h+1.62*scale,z,theta,.163*scale,.21*scale,.17*scale);
      for(let k=0;k<2;k++){
       const sign=k?1:-1;
-      place(batch[2],id*2+k,x+sign*(b*.11-stride*w*.32),h+.38*scale,z+sign*(-w*.11-stride*b*.32),theta,.17,.76*scale,.19,null,stride*sign)
+      place(batch[2],id*2+k,x+sign*(b*.11-stride*w*.32),h+.38*scale,z+sign*(-w*.11-stride*b*.32),theta,.16,.76*scale,.18,null,stride*sign);
+      place(batch[3],id*2+k,x+sign*(b*.27+stride*w*.32),h+1.12*scale,z+sign*(-w*.27+stride*b*.32),theta,.13,.61*scale,.15,color,-stride*sign);
+      place(batch[4],id*2+k,x+sign*(b*.11-stride*w*.67)+w*.05,h+.08*scale,z+sign*(-w*.11-stride*b*.67)+b*.05,theta,.17,.13,.29)
      }
     }
     id++
@@ -372,13 +402,13 @@ export async function world(data,scene,renderer,dem){
  await first;
  let sx=10000,sz=10000;
  const loadMore=async()=>{for(const t of sorted.slice(9))await request(t).catch(()=>{})};loadMore();
- function update(x,z,d,dt,delta){
+ function update(x,z,d,dt,delta,vehicles){
   for(const t of region){
    const r=Math.hypot(Math.max(0,Math.abs(t.x+1000-x)-1000),Math.max(0,Math.abs(t.z+1000-z)-1000));
    if(r<Math.max(2200,d*3.1)&&!t.state)request(t).catch(()=>{});
    t.surface.visible=t.state===2&&r<Math.max(1700,d*3.1)
   }
-  motion(x,z,d,delta);localDetail(x,z,d);
+  motion(x,z,d,delta,vehicles);localDetail(x,z,d);
   sky.position.set(x,0,z);elapsed.value+=dt;vegetation(x,z,Math.max(740,d*1.15+360));
   if(Math.hypot(x-sx,z-sz)>170){
    sx=x;sz=z;sun.position.set(x+390,640,z+550);sun.target.position.set(x,0,z);renderer.shadowMap.needsUpdate=true;
@@ -396,15 +426,15 @@ export function vehicle(type){
  function box(x,y,z,w,h,d,color){
   let col=new T.Color(color);for(let i=0;i<geo.attributes.position.count;i++){v.fromBufferAttribute(geo.attributes.position,i);parts.push(v.x*w+x,v.y*h+y,v.z*d+z);v.fromBufferAttribute(geo.attributes.normal,i);normals.push(v.x,v.y,v.z);colors.push(col.r,col.g,col.b)}
  }
- const blue=0x2184cb,ink=0x152846,white=0xf5f3e7;
+ const blue=0x12629e,ink=0x152846,white=type==='tram'?0xffe5ab:0xf5f3e7;
  if(type==='ferry'){
   box(0,.6,0,9,1.2,28,ink);box(0,1.7,0,9,1,27,0xf8c142);box(0,3,0,8,2,21,white);box(0,3.35,0,8.1,1.1,21.1,ink);box(0,4.25,0,8.6,.6,23,white);box(0,5.3,-4,5,2,5,blue);box(0,6,-4,5.2,.7,5.2,ink);box(0,6.6,-4,6,.45,6,white);
  }else{
  const tram=type==='tram',w=tram?2.85:2.6;
  for(let z of [0]){
   let d=tram?9.8:13;
-  box(0,.48,z,w-.25,.9,d-.4,ink);box(0,1.7,z,w,2.4,d,tram?blue:0x17569f);
-  box(0,2.26,z,w+.02,1.32,d+.05,ink);box(0,3.08,z,w,.36,d,white);box(0,1.38,z,w+.04,.3,d+.06,white);box(0,3.42,z,w*.65,.35,4,0x899cac);
+  box(0,.48,z,w-.25,.9,d-.4,ink);box(0,1.7,z,w,2.4,d,tram?blue:0x009ddb);
+  box(0,2.26,z,w+.02,1.32,d+.05,ink);box(0,3.08,z,w,.36,d,tram?blue:0x009ddb);box(0,1.38,z,w+.04,.3,d+.06,white);box(0,3.42,z,w*.55,.26,3.2,0x536d82);
   for(let offset of [-3.35,3.35])box(0,.43,z+offset,w*.98,.68,1.4,0x17202b);
   for(let side of [-1,1]){
    box(side*w*.502,1.78,z+1.8,.075,2.22,1.52,0x162333);

@@ -10,14 +10,17 @@ node server.mjs
 
 Open [the map](http://127.0.0.1:8787/) or [set up Västtrafik](http://127.0.0.1:8787/setup). Paste your Client ID and Secret once and choose **Save and open map**. When Västtrafik accepts them the server switches to the operator feed and opens the map. The next launch loads the saved configuration automatically. The clock menu lets you return to simulation. Historical line 10 always uses simulation.
 
-Run `node --test test.mjs` to test the integration against synthetic responses. No credentials are required.
+Run `node --test test.mjs` for offline checks of the server, routes, lighting, platform matching, motion and synthetic timetable responses. No credentials are required.
 
 ## Places to start
 
+- [Current tram 10 from Guldheden](http://127.0.0.1:8787/?line=10&from=Guldheden&view=passenger) starts at Doktor Sydows Gata and heads to Lindholmen. A starting stop requests simulation. Unrecognised or ambiguous names leave the rider on the map.
 - [Historic line 10 from Guldheden](http://127.0.0.1:8787/?line=10H&from=Guldheden) runs via Gropegårdsgatan to Väderilsgatan. [Begin one stop before Gropegårdsgatan](http://127.0.0.1:8787/?line=10H&from=Rambergsvallen) for a shorter ride. 10H is a label used only by this simulation.
-- Open Stops to jump aboard, see other lines, watch a stop or set a 180 m reminder. Turn on sound under More for a chime. Stars, stamps, tickets and quiz progress stay in the browser. Shared links require access to the same site.
+- Open Stops to board an approaching vehicle, start a simulated ride at a specific stop, see transfers, watch a platform or set a 180 m reminder. Reminders chime automatically. Sound under More adds the engine and Swedish stop announcements when supported by the browser. Stars, stamps, tickets and quiz progress stay in the browser. Shared links require access to the same site.
 - Click the yellow ticket or press G for all seven side trips. [Open the city quiz](http://127.0.0.1:8787/?activity=quiz). T prints a souvenir ticket. R picks a surprise ride. P saves a postcard.
-- M opens the 2D route overview. Use / for stop search, H to fold the controls, and Escape to leave a ride. Drag to look around. The More menu includes walking, flying and a city tour. Move with WASD, hold Shift for speed, use Q and Z for altitude and E to board near a vehicle at rest.
+- M opens the 2D route overview. Use / for stop search, H to fold the controls, and Escape to leave a ride. Drag to look around. The More menu includes walking, flying and a city tour. Move with WASD, hold Shift for speed, use Q and Z for altitude and E to board within 65 m of a vehicle. In search, use the arrows to highlight a result, Enter to watch or Shift+Enter to ride. Try [Brunnsparken A1](http://127.0.0.1:8787/?stop=Brunnsparken&id=9022014001760001).
+- The mode buttons show fleet totals, including vehicles off screen. A plus sign marks a capped result. Replay shows up to 40 seconds of the current ride at 4×. The fleet continues while you watch. Leaving the ride clears the recording.
+- Day and night follow the sun in Göteborg, using the displayed clock. Tap the sun or moon to override the lighting. Choose Automatic lighting under More to restore it.
 
 ## Optional Västtrafik connection
 
@@ -28,6 +31,10 @@ The local setup page writes a plaintext, owner-only file named `.env.vasttrafik`
 The setup page and server listen on IPv4 loopback only. Keep the setup form private. For a hosted deployment, supply the two values through server-side secrets and serve only the public assets and read-only feed endpoints. The offline copy uses simulation. No tracked files contain operational credentials.
 
 The companion calls the OAuth token endpoint, caches a token in memory and requests tram, bus and ferry separately. Every 20 seconds the map refreshes estimates. At most 200 results per mode are requested for the map area. Data older than 60 seconds is dropped and the app returns to simulation. Missing modes and capped responses are listed in Vehicle data. These are [Västtrafik’s interpolated estimates](https://github.com/vasttrafik/api-pr-docs/blob/main/docs/REST.md#9-tjänst-för-fordonspositionering). They do not measure continuous GPS. Age is measured from the fetch. Speed is derived from successive positions, and matched stop order and bearing are local approximations. For actual departures and service status, use Västtrafik.
+
+The map animates each pair of confirmed estimates over about 20 seconds, so rides generally trail the feed by one poll plus any provider or cache delay. The server includes one previous point for each matching journey when available. A cold start needs two reports to show movement. Vehicles accelerate and brake gradually, with a short braking allowance between stops if the next report is late. They do not extrapolate indefinitely. A disappeared vehicle retains its last pose until its report reaches 60 seconds of age. Shared operator links try the original journey ID, then another vehicle of the same line and mode. Simulation links carry their source explicitly.
+
+For a selected ride or watched stop, the companion can request [Västtrafik arrivals](https://github.com/vasttrafik/api-pr-docs/blob/main/docs/REST.md#102-stop-areasstopareagidarrivals) for a bundled stop area. It caches the response for 20 seconds and limits new lookups to one every three seconds. Only an exact match to a current journey reference with both planned and estimated times can produce an early or late label. The app drops timetable matches after 30 seconds. Otherwise the stop panel estimates time from route distance and speed, or shows that an ETA is unavailable. Neither the raw journey reference nor credentials are returned to the browser.
 
 ## City and credits
 

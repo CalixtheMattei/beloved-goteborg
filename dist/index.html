@@ -1,11 +1,14 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Beloved Göteborg · 3D transit explorer</title><meta name="description" content="Explore Beloved Göteborg in 3D. Follow Västtrafik estimates, ride trams, buses and ferries, or revisit historic line 10 in simulation."><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="activities.css"><link rel="stylesheet" href="extra.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="favicon.svg" type="image/svg+xml"><title>Beloved Göteborg · 3D transit explorer</title><meta name="description" content="Explore Beloved Göteborg in 3D. Follow Västtrafik estimates, ride trams, buses and ferries, or revisit historic line 10 in simulation."><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="activities.css"><link rel="stylesheet" href="extra.css"></head>
 <body>
 <main id="map" aria-label="Beloved Göteborg · interactive 3D transit map"><canvas id="city"></canvas><div id="pins"></div></main>
 <div id="load"><div class="logo" data-i="tram"></div><b>Beloved Göteborg</b><span id="status">Building the city…</span></div>
 <header class="float panel"><div class="logo" data-i="tram"></div><strong><span>Beloved</span> Göteborg</strong><span class="tag">3D</span><i></i><button id="browse" data-i="lines">Lines</button></header>
-<div id="top" class="float"><div class="panel clock"><button id="night" title="Switch to night" aria-label="Switch to night" data-i="sun"></button><button id="feed" title="Vehicle data"><time>14:30</time><small id="source">Simulation</small></button></div><button class="panel square" id="about" aria-label="About this map" data-i="info"></button></div>
+<div id="top" class="float"><div class="panel clock"><button id="night" title="Switch to night" aria-label="Switch to night" data-i="sun"></button><button id="feed" title="Vehicle data"><time>--:--</time><small id="source">Simulation</small></button></div><button class="panel square" id="about" aria-label="About this map" data-i="info"></button></div>
 <nav id="quick" class="float panel"><button id="search" aria-label="Search stops" title="Search stops"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="M15 15L21 21"/></svg></button><button id="plan" title="Route map">2D</button><button id="trips" title="Side trips and quizzes" aria-label="Side trips and quizzes"><svg viewBox="0 0 24 24"><path d="M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4z"/><path d="M15 5v3m0 2v4m0 2v3"/></svg><span>Side trips</span></button><button id="more" aria-label="More controls" title="More controls">•••</button></nav>
+<nav id="filters" class="float panel" aria-label="Filter vehicles">
+<button data-mode="all">All <span></span></button><button data-mode="tram">Trams <span></span></button><button data-mode="bus">Buses <span></span></button><button data-mode="ferry">Ferries <span></span></button>
+</nav>
 <section id="watch" class="panel float" hidden></section><div id="toast" class="float panel" role="status" hidden></div>
 <div id="wander" class="float panel" hidden><button id="board">Board</button><button id="return">Map</button></div><div id="stick" hidden><span></span></div>
 <button id="unfold" class="float panel" hidden>Controls</button><button id="alarm" class="float panel" hidden></button>
@@ -21,9 +24,9 @@
 <div id="illustration"></div>
 <button id="close" class="close" aria-label="Deselect vehicle" data-i="x"></button>
 <div class="details"><div class="dest"><span id="badge"></span><div><small id="kind"></small><h2 id="destination"></h2></div></div>
-<div class="next"><span class="target"></span><span id="stopTitle">Next stop</span><strong id="nextStop"></strong></div>
-<div id="telemetry"><span id="velocity"></span><canvas id="speedGraph" width="216" height="42"></canvas><button id="share">Share</button></div>
-<div class="actions"><button id="ride" class="primary" data-i="camera">Ride along</button><button id="stops" data-i="route" title="View stops" aria-label="View stops">Stops</button></div></div>
+<div class="next"><span class="target"></span><span><span id="stopTitle">Next stop</span><small id="distance"></small></span><strong id="nextStop"></strong></div>
+<small id="schedule" hidden></small><div id="telemetry"><span id="velocity"></span><canvas id="speedGraph" width="216" height="42"></canvas><button id="share">Share</button></div>
+<div class="ride-tools"><button id="compact">Hide details</button><button id="replay">Replay 4×</button></div><div class="actions"><button id="ride" class="primary" data-i="camera">Ride along</button><button id="stops" data-i="route" title="View stops" aria-label="View stops">Stops</button></div></div>
 </section>
 <div id="view" class="float panel" hidden><button class="active" id="follow">Follow</button><button id="passenger">Passenger</button><button id="driver">Driver</button><button id="seat">Side</button><i></i><button id="exit" data-i="x">Exit</button></div>
 <div id="attribution"><a href="https://goteborg.se/wps/portal?uri=gbglnk%3A2022101714167984" target="_blank">Göteborgs Stad</a> · <a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap</a></div>

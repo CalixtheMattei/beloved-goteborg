@@ -16,6 +16,13 @@ export function initActivities(api) {
   ['Maritiman',-389,-383,'What makes this museum float?','Its collection of vessels','A pontoon garden','A converted bridge','At Packhuskajen, you can board historic ships to explore Göteborg’s maritime past.','maritiman-2'],
   ['Stenpiren',-625,-10,'Which landing is across the river on ferry 286?','Lindholmspiren','Klippan','Styrsö Bratten','The 286 shuttle connects Stenpiren and Lindholmspiren on opposite banks of the Göta älv.','https://www.vasttrafik.se/en/travel-planning/timetables/line/9011014528600000/']
  ];
+ // Keep the daily locations independent of the named quiz artwork.
+ const dailyPlaces=[
+  ['Järntorget',-840,658],['Drottningtorget',284,-166],['Korsvägen',1180,1007],
+  ['Lindholmen',-1490,-231],['Vasaplatsen',-13,910],['Brunnsparken',-22,-27],
+  ['Lilla Bommen',-84,-403],['Domkyrkan',-224,231],['Kungsportsplatsen',63,295],
+  ['Nordstan',59,-232],['Göta älv',-660,-424],['Heden',680,453]
+ ];
  const points=[['Brunnsparken',-22,-27],['Drottningtorget',284,-166],['Järntorget',-840,658],['Korsvägen',1180,1007]];
  const types={tram:'Tram',bus:'Bus',ferry:'Ferry',train:'Train'};
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -26,13 +33,15 @@ export function initActivities(api) {
  dialog.innerHTML='<header class="gt-head"><button type="button" class="gt-icon" data-act="home" aria-label="All side trips">'+glyph('home')+'</button><h2 id="gt-title">Side trips</h2><button type="button" class="gt-icon" data-act="close" aria-label="Close side trips">'+glyph('close')+'</button></header><div class="gt-body"></div>';
  document.body.append(dialog);
  const root=dialog.querySelector('.gt-body'),title=dialog.querySelector('#gt-title'),by=id=>root.querySelector('[data-ui="'+id+'"]');
- const key='gbg-sidetrips-v1';let data={visited:[],tickets:[],high:0,correct:0,played:0,daily:{},race:0},storage=true;
+ const key='gbg-sidetrips-v1';let data={visited:[],tickets:[],high:0,correct:0,played:0,daily:{},race:0,rounds:0},storage=true;
  try{const p=JSON.parse(localStorage.getItem(key));if(p&&Array.isArray(p.visited)&&Array.isArray(p.tickets))data={...data,...p}}catch{storage=false}
  function save(){try{localStorage.setItem(key,JSON.stringify(data))}catch{storage=false}}
  let view='',run=null,timer=0,currentTicket=null,sound=null,dailyMap=null;
  function shutSound(){if(sound){clearInterval(sound.timer);sound.ctx?.close().catch(()=>{});sound=null}}
- function close(){shutSound();view='';run=null;if(dialog.open)dialog.close()}
+ function close(){if(view==='spot')api.leavePlatform();shutSound();view='';run=null;if(dialog.open)dialog.close()}
  function draw(name,content,refocus=true){
+  if(view==='spot'&&name!=='spot')api.leavePlatform();
+  dialog.classList.toggle('platform',name==='spot');
   view=name;title.textContent=list.find(item=>item[0]===name)?.[1]||'Side trips';
   dialog.querySelector('[data-act="home"]').hidden=name==='home';
   root.innerHTML=content;
@@ -47,6 +56,7 @@ export function initActivities(api) {
  const row=(head,body)=>'<div class="gt-stat"><small>'+head+'</small><b>'+body+'</b></div>';
  const media=(url,caption)=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+caption+'</a>';
  const shuffled=(arr,rng=Math.random)=>{let a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+ data.rounds=Math.max(data.rounds,data.race);
  const dkey=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Stockholm'});
  const seeded=s=>{let seed=5381;for(const c of s)seed=(seed*33+c.charCodeAt(0))>>>0;return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)};
  const empty=()=>'<p>There are no vehicles in the current view. Try the simulation or check again later.</p>'+button('home','All side trips');
@@ -105,7 +115,7 @@ export function initActivities(api) {
   run={questions:pool.slice(0,4),i:0,score:0,answered:false};quiz()
  }
  function daily(){
-  const d=run,place=places[d.questions[d.i]];
+  const d=run,place=dailyPlaces[d.questions[d.i]];
   draw('daily','<div class="gt-caption"><span>'+d.day+' · View '+(d.i+1)+' of 3</span><span>'+d.total+' pts</span></div>'+photo('Mystery location, north at the top')+'<p>Where is the centre of this photo? Set a pin on the map or use the arrow keys.</p><canvas class="gt-map" tabindex="0" aria-label="Map of central Göteborg. Arrow keys move the pin. Press Enter to submit." data-ui="map" width="820" height="452"></canvas><div data-ui="result" aria-live="polite"></div>'+button('guess','Check pin','gt-main'));
   crop(by('photo'),place[1],place[2],720);
   const m=by('map');m.onpointerdown=e=>{if(d.checked)return;const b=m.getBoundingClientRect();d.pin=[(e.clientX-b.left)/b.width*4400-2200,(e.clientY-b.top)/b.height*2425-950];m.focus({preventScroll:true});plot()};
@@ -149,12 +159,12 @@ export function initActivities(api) {
   }
   c.drawImage(dailyMap,0,0);
   let p=to(...d.pin);const drawPin=(p,col)=>{c.beginPath();c.arc(...p,13,0,2*Math.PI);c.fillStyle=col;c.fill();c.strokeStyle='#fff';c.lineWidth=4;c.stroke()};
-  if(d.checked){const item=places[d.questions[d.i]],q=to(item[1],item[2]);c.beginPath();c.moveTo(...p);c.lineTo(...q);c.strokeStyle='#f9de8e';c.lineWidth=3;c.setLineDash([6,5]);c.stroke();c.setLineDash([]);drawPin(q,'#12b594')}
+  if(d.checked){const item=dailyPlaces[d.questions[d.i]],q=to(item[1],item[2]);c.beginPath();c.moveTo(...p);c.lineTo(...q);c.strokeStyle='#f9de8e';c.lineWidth=3;c.setLineDash([6,5]);c.stroke();c.setLineDash([]);drawPin(q,'#12b594')}
   drawPin(p,'#ffb833')
  }
  function guess(){
   if(view!=='daily'||run.checked)return;
-  const d=run,i=d.questions[d.i],p=places[i],dist=Math.hypot(p[1]-d.pin[0],p[2]-d.pin[1]),pts=Math.round(1000*Math.exp(-dist/490));
+  const d=run,i=d.questions[d.i],p=dailyPlaces[i],dist=Math.hypot(p[1]-d.pin[0],p[2]-d.pin[1]),pts=Math.round(1000*Math.exp(-dist/490));
   d.total+=pts;d.checked=true;d.results.push([i,Math.round(dist),pts]);plot();
   by('result').innerHTML='<p><b>'+p[0]+'</b> · '+units(dist)+' away · +'+pts+' pts</p>';
   const b=root.querySelector('[data-act="guess"]');b.dataset.act='nextpin';b.textContent=d.i===2?'See results':'Next view';b.focus()
@@ -163,66 +173,65 @@ export function initActivities(api) {
   if(!run?.checked)return;
   if(++run.i<3){run.checked=false;run.pin=[0,0];daily();return}
   const d=run;data.daily[d.day]=Math.max(d.total,data.daily[d.day]||0);save();
-  draw('daily','<p class="gt-result">'+d.total+' / 3,000</p><p>'+d.day+' · Personal best '+data.daily[d.day]+' pts</p>'+d.results.map(([i,m,pts])=>button('visit-'+i,'<span><b>'+places[i][0]+'</b><small>'+units(m)+' away · '+pts+' pts</small></span>','gt-choice')).join('')+'<div class="gt-actions">'+button('daily','Try again')+button('share','Copy challenge','gt-main')+'</div><small class="gt-foot">The link includes only the challenge date. Site access is required.</small><div data-ui="link"></div>')
+  draw('daily','<p class="gt-result">'+d.total+' / 3,000</p><p>'+d.day+' · Personal best '+data.daily[d.day]+' pts</p>'+d.results.map(([i,m,pts])=>button('land-'+i,'<span><b>'+dailyPlaces[i][0]+'</b><small>'+units(m)+' away · '+pts+' pts</small></span>','gt-choice')).join('')+'<div class="gt-actions">'+button('retry','Try again')+button('share','Copy challenge','gt-main')+'</div><small class="gt-foot">The link includes only the challenge date. Site access is required.</small><div data-ui="link"></div>')
  }
  function beginDaily(day=dkey()){
-  run={day,questions:shuffled(places.map((_,i)=>i),seeded(day)).slice(0,3),i:0,pin:[0,0],checked:false,total:0,results:[]};daily()
+  run={day,questions:shuffled(dailyPlaces.map((_,i)=>i),seeded(day)).slice(0,3),i:0,pin:[0,0],checked:false,total:0,results:[]};daily()
  }
  async function share(){
   if(location.protocol==='file:'){by('link').textContent='Open the hosted site to copy a shareable challenge link.';return}
   const url=new URL(location.origin+location.pathname);url.searchParams.set('gbgDay',run.day);
   try{await navigator.clipboard.writeText(url.href);root.querySelector('[data-act="share"]').textContent='Link copied'}catch{if(by('link')){by('link').innerHTML='<input aria-label="Challenge link" readonly>';let f=by('link').firstChild;f.value=url.href;f.select()}}
  }
- function near(v,p){return Math.hypot(v.x-p[1],v.z-p[2])}
- function spot(n=0){
-  const pt=points[n],vs=cars().filter(v=>v.type==='tram').sort((a,b)=>near(a,pt)-near(b,pt)).slice(0,4);
-  run={n,ids:vs.map(v=>v.id)};
-  draw('spot','<div class="gt-tabs">'+points.map(([s],i)=>button('platform-'+i,s,i===n?'gt-active':'')).join('')+'</div><p>Distance to '+pt[0]+'. Nearby trams may pass without stopping.</p>'+button('walk','Walk to the platform','gt-main')+'<p class="gt-place">'+source(vs)+'</p>'+vs.map((v,i)=>button('ride-'+i,'<span><b>'+name(v)+'</b><small data-ui="near'+i+'">'+units(near(v,pt))+' away</small></span><b>Ride</b>','gt-choice')).join('')+(!vs.length?'<p>No trams are available.</p>':'')+button('platform-'+n,'Refresh list'))
+ function spot(n=0,existing){
+  const pt=points[n],platform=existing||api.platform(pt[0]);
+  const vs=api.platformArrivals(platform?.id).slice(0,3);
+  run={n,ids:vs.map(v=>v.id),platform};
+  draw('spot','<div class="gt-tabs">'+points.map(([s],i)=>button('platform-'+i,s,i===n?'gt-active':'')).join('')+'</div><p class="gt-place">'+esc(platform?.name||pt[0])+' · '+source(vs)+'</p>'+vs.map((v,i)=>button('ride-'+i,'<span><b>'+name(v)+'</b><small data-ui="near'+i+'">'+units(v.remaining)+' away</small></span><b>Ride</b>','gt-choice')).join('')+(!vs.length?'<p>No tram approaching this stop.</p>':'')+'<div class="gt-actions">'+button('platform-'+n,'Recenter')+button('walk','Walk here','gt-main')+'</div>')
  }
  function dispatch(){
-  const vs=cars(),p=api.getCenter(),used=new Set();
-  const categories=[['Fastest now',v=>v.speed,v=>Math.round(v.speed*3.6)+' km/h'],['Closest to the camera',v=>-Math.hypot(v.x-p.x,v.z-p.z),v=>units(Math.hypot(v.x-p.x,v.z-p.z))],['Farthest north',v=>-v.z,v=>v.stop||v.destination],['Farthest west',v=>-v.x,v=>v.stop||v.destination],['Slowest moving',v=>v.speed>.1?-v.speed:-Infinity,v=>Math.round(v.speed*3.6)+' km/h']];
+  const vs=cars().filter(v=>v.source!=='live'||Date.now()-v.at<=30000),p=api.getCenter(),used=new Set();
+  const categories=[['Closest to schedule',v=>Number.isFinite(v.offset)?-Math.abs(v.offset):-Infinity,v=>v.offset===0?'On time':Math.abs(v.offset)+' s '+(v.offset>0?'late':'early')],['Fastest now',v=>v.speed,v=>Math.round(v.speed*3.6)+' km/h'],['Closest to the camera',v=>-Math.hypot(v.x-p.x,v.z-p.z),v=>units(Math.hypot(v.x-p.x,v.z-p.z))],['Farthest north',v=>-v.z,v=>v.stop||v.destination],['Farthest west',v=>-v.x,v=>v.stop||v.destination],['Slowest moving',v=>v.speed>.1?-v.speed:-Infinity,v=>Math.round(v.speed*3.6)+' km/h']];
   run={ids:[]};let rows='';
   for(const [what,score,val] of categories){
    const v=vs.filter(v=>!used.has(v.id)&&Number.isFinite(score(v))).sort((a,b)=>score(b)-score(a))[0];if(!v)continue;
    used.add(v.id);run.ids.push(v.id);rows+=button('ride-'+(run.ids.length-1),'<span><small>'+what+' · '+esc(val(v))+'</small><b>'+name(v)+'</b></span><b>Ride</b>','gt-choice')
   }
-  draw('dispatch',rows?'<p>'+source(vs)+' · '+esc(api.getTime())+'</p>'+rows+button('dispatch','Refresh snapshot','gt-main'):empty())
+  draw('dispatch',(rows?'<p>'+source(vs)+' · '+esc(api.getTime())+'</p>'+rows:'<p>No fresh reports available.</p>')+button('dispatch','Refresh snapshot','gt-main'))
  }
  function race(){
   let vs=shuffled(cars().filter(v=>v.speed>.25&&Number.isFinite(v.distance)));
-  if(vs.length<2)vs=cars().filter(v=>Number.isFinite(v.distance));
+  if(vs.length<2){run=null;draw('race','<p>Waiting for two moving services. Operator speed needs two position reports.</p>'+button('race','Check again'));return}
   const pair=[vs[0],vs.find(v=>v.line!==vs[0]?.line)||vs[1]].filter(Boolean);
-  if(pair.length!==2){draw('race','<p>Two moving services are needed to race.</p>'+button('race','Check again'));return}
   run={ids:pair.map(v=>v.id),pair,elapsed:0};
   draw('race','<p class="gt-place">'+source(pair)+'</p><h3>Which ride will travel farther in 15 seconds?</h3><p>Choose one to begin. The race uses movement along each route.</p>'+pair.map((v,i)=>button('pick-'+i,'<span><b>'+name(v)+'</b><small>'+Math.round(v.speed*3.6)+' km/h</small></span>','gt-choice')).join('')+button('race','New pairing'))
  }
  function pick(i){
   const pool=cars(),vs=run.ids.map(id=>pool.find(v=>v.id===id));if(vs.some(v=>!v)){race();return}
-  run.pick=i;run.elapsed=0;run.start=vs.map(v=>v.distance);run.sources=vs.map(v=>v.source);run.vs=vs;run.d=[0,0];run.running=true;api.setPaused(false);
+  run.pick=i;run.elapsed=0;run.began=performance.now();run.start=vs.map(v=>v.distance);run.sources=vs.map(v=>v.source);run.vs=vs;run.d=[0,0];run.running=true;api.setPaused(false);
   draw('race','<p class="gt-result" data-ui="clock">15.0 s</p>'+vs.map((v,j)=>'<p><b>'+name(v)+'</b>'+(i===j?' · Your pick':'')+'</p><progress data-ui="bar'+j+'" max="100" value="0"></progress><small data-ui="metres'+j+'">0 m</small>').join('')+'<div aria-live="polite" data-ui="winner"></div>')
  }
  function finishRace(text){
-  run.running=false;by('winner').innerHTML='<h3>'+text+'</h3><p>Wins in this browser · '+data.race+'</p>'+button('race','Race again','gt-main')
+  run.running=false;run.result=text;by('winner').innerHTML='<h3>'+text+'</h3><p>'+data.race+' wins in '+data.rounds+' completed rounds</p>'+button('race','Race again','gt-main')+button('copyrace','Copy result')
  }
  function raceUpdate(dt){
-  run.elapsed+=Math.min(.5,Math.max(0,dt));
+  run.elapsed=(performance.now()-run.began)/1000;
   const vs=cars(),both=run.ids.map(id=>vs.find(v=>v.id===id));
   for(let i=0;i<2;i++){
    const v=both[i],d=v?.distance-run.start[i];
-   if(!v||v.source!==run.sources[i]||!Number.isFinite(d)||d<run.d[i]-.2||d-run.d[i]>280){finishRace('The route changed. This round is void.');return}
+   if(!v||v.source!==run.sources[i]||!Number.isFinite(d)||d<run.d[i]-.2||(!Number.isFinite(v.at)&&v.source==='live')){finishRace('The route changed. This round is void.');return}
    run.d[i]=d
   }
   by('clock').textContent=Math.max(0,15-run.elapsed).toFixed(1)+' s';
   for(let i=0;i<2;i++){const m=by('bar'+i);m.max=Math.max(80,...run.d);m.value=run.d[i];by('metres'+i).textContent=units(run.d[i])}
   if(run.elapsed>=15){
    const diff=run.d[run.pick]-run.d[1-run.pick];
-   if(diff>3){data.race++;save()}
+   data.rounds++;if(diff>3)data.race++;save()
    finishRace(Math.abs(diff)<=3?'Photo finish · Draw':(diff>0?'Your ride won':'Your ride lost')+' by '+units(Math.abs(diff)))
   }
  }
  function music(){
-  shutSound();const vs=cars(),band=['tram','bus','ferry'].map(k=>shuffled(vs.filter(v=>v.type===k))[0]).filter(Boolean);
+  shutSound();const vs=cars(),selected=api.getSelected(),band=['tram','bus','ferry'].map(k=>selected?.type===k?selected:shuffled(vs.filter(v=>v.type===k))[0]).filter(Boolean);
   run={band,muted:new Set()};
   draw('music',band.length?'<p>Each vehicle plays a different part. Faster rides add more notes. Tap a part to mute it.</p>'+band.map((v,i)=>button('mute-'+i,'<span class="gt-symbol">'+glyph('music')+'</span><span><b>'+label(v)+'</b><small data-ui="tone'+i+'">'+esc(v.destination)+'</small></span><b data-ui="part'+i+'">On</b>','gt-choice')).join('')+'<div class="gt-actions">'+button('music','Reshuffle')+button('playmusic','Play','gt-main')+'</div><p data-ui="audio" aria-live="polite"></p>':empty())
  }
@@ -240,7 +249,7 @@ export function initActivities(api) {
      by('tone'+i).textContent=Math.round(now.speed*3.6)+' km/h · '+n+(n===1?' note':' notes')+' per bar';
      if(run.muted.has(i)||(a+i)%(16/n)!==0)return;
      let wave=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime;
-     wave.type=i===1?'triangle':'sine';wave.frequency.value=[220,110,330][i]*[1,1.125,1.5,1.25][Math.floor(a/4)];
+     wave.type=i===1?'triangle':'sine';wave.frequency.value=[220,110,330][i]*[1,1.125,1.5,1.25][(Math.floor(a/4)+Math.floor(sound.beat/32))%4]*Math.pow(2,Math.min(12,Math.floor(now.speed))/12);
      gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.062,t+.016);gain.gain.exponentialRampToValueAtTime(.0001,t+.43);
      wave.connect(gain);gain.connect(ctx.destination);wave.start(t);wave.stop(t+.45)
     })
@@ -278,7 +287,12 @@ export function initActivities(api) {
  function update(dt){
   if(!dialog.open)return;
   if(view==='race'&&run?.running){raceUpdate(dt);return}
-  if(view==='spot'&&run){timer+=dt;if(timer<.35)return;timer=0;const vs=cars();run.ids.forEach((id,i)=>{const v=vs.find(v=>v.id===id),el=by('near'+i);if(el)el.textContent=v?units(near(v,points[run.n]))+' away':'No longer visible'})}
+  if(view==='spot'&&run){
+   timer+=dt;if(timer<.5)return;timer=0;
+   const vs=api.platformArrivals(run.platform?.id).slice(0,3);
+   if(run.ids.join()!==vs.map(v=>v.id).join()){spot(run.n,run.platform);return}
+   vs.forEach((v,i)=>by('near'+i).textContent=units(v.remaining)+' away')
+  }
  }
  dialog.addEventListener('click',e=>{
   if(e.target===dialog){const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)close();return}
@@ -288,12 +302,18 @@ export function initActivities(api) {
   else if(a==='answer')answer(i);
   else if(a==='advance')advance();
   else if(a==='visit'){const p=places[i];close();api.focus(p[1],p[2],340);api.toast(p[0])}
+  else if(a==='land'){const p=dailyPlaces[i];close();api.focus(p[1],p[2],340);api.toast(p[0])}
+  else if(a==='retry')beginDaily(run.day);
+  else if(a==='copyrace'){
+   const text='Göteborg · 15-second dash · '+run.result+' · '+run.pair.map((v,i)=>v.line+' '+units(run.d[i])).join(' vs ');
+   if(navigator.clipboard)navigator.clipboard.writeText(text).then(()=>el.textContent='Copied').catch(()=>prompt('Copy result',text));else prompt('Copy result',text)
+  }
   else if(a==='guess')guess();
   else if(a==='nextpin')nextPin();
   else if(a==='share')share();
   else if(a==='pick')pick(i);
   else if(a==='ride'){const id=run.ids[i];if(cars().some(v=>v.id===id)){close();api.ride(id)}else{el.disabled=true;el.textContent='No longer available'}}
-  else if(a==='walk'){const p=points[run.n];close();api.walk?api.walk(p[1],p[2]):api.focus(p[1],p[2],190)}
+  else if(a==='walk'){const p=run.platform;close();if(p)api.walk(p.x,p.z)}
   else if(a==='platform')spot(i);
   else if(a==='playmusic')play();
   else if(a==='mute'){if(run.muted.has(i))run.muted.delete(i);else run.muted.add(i);el.setAttribute('aria-pressed',String(run.muted.has(i)));by('part'+i).textContent=run.muted.has(i)?'Muted':'On'}

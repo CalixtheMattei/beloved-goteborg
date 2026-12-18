@@ -75,3 +75,11 @@
   #gbg-trips .gt-stat small {font-size:12px}
   #gbg-trips .gt-choice {padding:10px; gap:7px}
 }
+#gbg-trips.platform{inset:auto auto 22px 22px;margin:0;width:min(365px,94vw);max-height:70dvh}
+#gbg-trips.platform::backdrop{background:transparent;backdrop-filter:none}
+#gbg-trips.platform .gt-body{padding:12px}
+#gbg-trips.platform .gt-choice{padding:8px 10px}
+@media(max-width:640px){
+ #gbg-trips.platform{inset:auto 0 12px;margin:0 auto;max-height:45dvh}
+ #gbg-trips.platform .gt-head{padding:6px 12px}
+}

@@ -55,8 +55,11 @@ test('one cached OAuth grant and distinct transport queries, in-flight deduplica
   assert.equal(new Set(a.positions.map(p=>p.id)).size,3);
   assert.doesNotMatch(JSON.stringify(a),/test-journey|test-id|fixture-secret|fixture-access/);
   time+=14999;assert.equal((await feed()).asOf,100000);assert.equal(reads,3);
-  time++;assert.deepEqual((await feed()).positions,a.positions);assert.equal(reads,6);assert.equal(grants,1);
-  time+=76000;await feed();assert.equal(grants,1);assert.equal(reads,9);
+  time++;const b=await feed();assert.deepEqual(b.positions,a.positions);
+  assert.equal(b.previousAsOf,a.asOf);
+  assert.deepEqual(b.previous,a.positions.map(({id,latitude,longitude})=>({id,latitude,longitude})));
+  assert.equal(reads,6);assert.equal(grants,1);
+  time+=76000;assert.equal((await feed()).previous,undefined);assert.equal(grants,1);assert.equal(reads,9);
   time+=15000;await feed();assert.equal(grants,2);assert.equal(reads,12);
 });
 test('filter invalid coordinates and modes, sanitize display text and retain anonymous records',async()=>{
@@ -182,4 +185,148 @@ test('setup refuses foreign origins, missing proof, invalid credentials and envi
  const proof=page.body.match(/'X-Setup':'([a-f0-9]+)'/)[1];
  assert.equal((await http(fromEnv,'/connect',pair,{'x-setup':proof})).status,409);
  assert.doesNotMatch(page.body,/test-id|fixture-secret/)
+});
+
+import {readFile} from 'node:fs/promises';
+import {measure,originIndex,stockholmTime,isNight,arrivals,nextStop,stopIndex,stepSimulation,setFix,stepFix,projectReport} from './dist/transit.js';
+const routes=JSON.parse(await readFile(new URL('./dist/city.json',import.meta.url))).lines;
+const network=JSON.parse(await readFile(new URL('./dist/network.json',import.meta.url)));
+const line=n=>routes.find(l=>l.n===n);
+test('Guldheden departs in the right direction at high and low frame rates and reaches every stop',()=>{
+ for(const n of ['10','10H']){
+  const l=measure(line(n)),i=originIndex(l,'GULDHEDEN');
+  assert.equal(l.s[i][1],'Doktor Sydows Gata');
+  assert.equal(originIndex(l,'Nowhere'),-1);assert.equal(originIndex(l,'Doktor'),-1);
+  assert.equal(originIndex(l,'Doktor Sydows Gatb'),i);
+  assert.equal(l.s.length,n==='10'?13:23);
+  l.s.at(-1)[0]=l.len;
+  for(const dt of [1/120,.2,2]){
+   const v={l,dir:i===0?1:-1,d:l.s[i][0],stop:5,velocity:0,cruise:6.4,odometer:0};
+   const seq=i===0?l.s.slice(1):l.s.slice(0,-1).reverse();
+   assert.equal(nextStop(v)[1],'Doktor Fries Torg');
+   let count=0;
+   for(let j=0;j<3000/dt&&count<seq.length;j++){
+    const was=v.stop;stepSimulation(v,dt);
+    if(!was&&v.stop)assert.equal(v.station,seq[count++][1])
+   }
+   assert.equal(count,seq.length);
+   assert.equal(v.dir,i===0?-1:1);
+   assert(Math.abs(v.odometer-l.len)<.01)
+  }
+ }
+ assert.equal(originIndex(line('10H'),'Gropegardsgatan'),15);
+ assert.equal(originIndex(line('10'),'Gropegårdsgatan'),-1)
+});
+test('Stockholm clock and twilight respect winter and summer daylight',()=>{
+ const winter=new Date('2026-12-18T20:00:00Z'),summer=new Date('2026-06-18T19:00:00Z');
+ for(const t of [winter,summer])assert.equal(stockholmTime(t),21*3600);
+ assert.equal(isNight(winter),true);assert.equal(isNight(summer),false);
+ assert.equal(isNight(new Date('2026-12-18T11:00:00Z')),false)
+});
+test('extra routes stay in bounds and platform assignments are directional',()=>{
+ const all=[...routes,...network.lines];
+ assert.equal(new Set(all.map(l=>l.k+l.n)).size,all.length);
+ for(const l of network.lines){
+  measure(l);assert.equal(l.k,'bus');assert(l.s.length>=2);
+  assert(l.p.every(([x,z])=>x>=-10200&&x<=9800&&z>=-11500&&z<=10500));
+  assert(l.s.every(([d],i)=>i===0?d===0:d>l.s[i-1][0]));
+  assert(Math.abs(l.s.at(-1)[0]-l.len)<.1)
+ }
+ for(const n of ['X1','X2','X3','X4','X5','X6','754'])assert(network.lines.some(l=>l.n===n));
+ const {places}=stopIndex(all,network,(l,d)=>({x:d,z:0}));
+ const p=places.find(p=>p.id==='9022014001760001');
+ assert.equal(p.platform,'A1');assert.equal(p.name,'Brunnsparken');
+ const l=line('10'),v={l,d:l.s[4][0]-110,dir:1,cruise:5,stop:0};
+ const other={...v,dir:-1,d:l.s[4][0]+100};
+ assert.equal(nextStop(other)[1],p.name);
+ assert.deepEqual(arrivals([v,other,{...v,report:{},matched:false},{...v,d:10}],p),[{v,distance:110,seconds:22}]);
+ assert.equal(l.places[4][-1].platform,'A2')
+});
+test('operator updates preserve pose, interpolate on the route and ignore stale duplicates',()=>{
+ const row={latitude:57.706,longitude:11.966},origin=projectReport(row);
+ const l=measure({p:[[origin.x,origin.z],[origin.x+1800,origin.z]],s:[]});
+ const v={l,velocity:0,odometer:0,dir:1};
+ const point=(l,d)=>({x:origin.x+d,z:origin.z});
+ setFix(v,row,1000);
+ for(let i=1;i<=3;i++){
+  const before=v.x,t=1000+i*20000;
+  setFix(v,{...row,longitude:row.longitude+.002*i},t);
+  assert.equal(v.x,before);setFix(v,row,t-1);assert.equal(v.at,t);
+  for(let j=0;j<1200;j++){
+   const prev=v.x;stepFix(v,1/60,t+j*1000/60,point);
+   assert(v.x>=prev&&v.x-prev<1)
+  }
+  assert(v.x>before+80);assert(v.velocity>0)
+ }
+ assert.equal(v.dir,1);assert.equal(v.matched,true)
+});
+test('arrival comparisons require the exact trip and omit cancelled, unknown and unscheduled records',async()=>{
+ const area='9021014001760000',point='9022014001760001';let reads=0;
+ const arrival={detailsReference:'test-journey-0',serviceJourney:{line:{transportMode:'tram'}},stopPoint:{gid:point},
+  plannedTime:'2026-12-18T12:00:00+01:00',estimatedTime:'2026-12-18T12:01:05+01:00'};
+ const feed=createFeed({env,fetchImpl:async url=>{
+  if(url.endsWith('/token'))return token();
+  if(url.includes('/positions'))return Response.json(mode(url)==='tram'?[row()]:[]);
+  assert.equal(url,provider+'/pr/v4/stop-areas/'+area+'/arrivals');reads++;
+  return Response.json({results:[arrival,{...arrival,isArrivalCancelled:true},{...arrival,estimatedTime:null},{...arrival,detailsReference:'another-trip'}]})
+ }});
+ const fleet=await feed(),handler=createHandler({feed});
+ const path='/api/arrivals?area='+area;
+ const responses=await Promise.all([request(handler,path),request(handler,path)]);
+ assert.equal(reads,1);
+ for(const r of responses){
+  const a=JSON.parse(r.body).arrivals;assert.equal(a.length,1);
+  assert.equal(a[0].id,fleet.positions[0].id);assert.equal(a[0].point,point);assert.equal(a[0].estimated-a[0].planned,65000);
+  assert.doesNotMatch(r.body,/test-journey|fixture-secret|another-trip/)
+ }
+ assert.equal((await request(handler,path,{headers:{origin:'https://example.com'}})).status,403);
+ assert.equal((await request(handler,'/api/arrivals?area=9021000000000000')).status,404);
+ assert.equal(reads,1)
+});
+test('operator motion brakes at a repeated stop, rejects a bad fix and resumes without a jump',()=>{
+ const row={latitude:57.706,longitude:11.966},origin=projectReport(row);
+ const stop={...row,longitude:row.longitude+.002},end=projectReport(stop).x-origin.x;
+ const l=measure({k:'tram',p:[[origin.x,origin.z],[origin.x+1800,origin.z]],s:[[end,'Stop']]});
+ const point=(_,d)=>({x:origin.x+d,z:origin.z});
+ for(const hz of [15,30,60]){
+  const v={l,velocity:0,odometer:0,dir:-1};
+  let at=1000,speed=0;
+  setFix(v,row,at);
+  for(const sample of [stop,stop,{...row,longitude:row.longitude+.004}]){
+   at+=20000;
+   const before=v.x;
+   setFix(v,sample,at);
+   assert.equal(v.dir,1);assert.equal(v.x,before);
+   for(let j=1;j<=20*hz;j++){
+    const prev=v.x;
+    stepFix(v,1/hz,at+1000*j/hz,point);
+    const current=(v.x-prev)*hz;
+    if(j===1)assert(Math.abs(current-speed)<1);
+    assert(current>=-1e-6&&current<16);
+    if(sample===stop)assert(v.d<=end+1e-6);
+    speed=current
+   }
+   if(at===41000){
+    assert(Math.abs(v.x-origin.x-end)<.05);assert(v.velocity<.01);
+    setFix(v,{...row,longitude:12.06},at+1000);
+    assert.equal(v.at,at)
+   }
+  }
+  assert(v.x-origin.x>end+80)
+ }
+});
+test('rejoining a mapped line blends the lateral correction instead of snapping to it',()=>{
+ const row={latitude:57.706,longitude:11.966},o=projectReport(row);
+ const l=measure({k:'bus',p:[[o.x,o.z],[o.x+1800,o.z]],s:[]});
+ const v={l,velocity:0,odometer:0,dir:1};
+ setFix(v,{...row,latitude:row.latitude+.001},1000);assert(!v.matched);
+ const z=v.z;
+ setFix(v,{...row,longitude:row.longitude+.002},21000);
+ assert(v.matched);assert.equal(v.z,z);
+ for(let i=1;i<=750;i++){
+  const prev=v.z;
+  stepFix(v,1/30,21000+i*1000/30,(_,d)=>({x:o.x+d,z:o.z}));
+  assert(Math.abs(v.z-prev)<.4)
+ }
+ assert(Math.abs(v.z-o.z)<.1)
 });
