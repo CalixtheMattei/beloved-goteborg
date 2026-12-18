@@ -540,7 +540,7 @@ function feedUI(){
  $('feed').title=live?'Västtrafik · operator estimates':'Vehicle data · simulation'
 }
 function useSimulation(msg){
- sourceEpoch++;clearInterval(feedTimer);if(!live)return;choose(null);removeCars(vehicles);live=false;vehicles=simVehicles;for(const v of vehicles){scene.add(v.obj);pinbox.append(v.pin)}feedUI();if(msg)toast(msg)
+ sourceEpoch++;clearTimeout(feedTimer);if(!live)return;choose(null);removeCars(vehicles);live=false;vehicles=simVehicles;for(const v of vehicles){scene.add(v.obj);pinbox.append(v.pin)}feedUI();if(msg)toast(msg)
 }
 function applyReports(data){
  const rows=data.positions.filter(r=>r&&Object.hasOwn(bodies,r.type)&&typeof r.line==='string'&&Number.isFinite(r.latitude)&&Number.isFinite(r.longitude)&&allowedProjected(r));
@@ -548,7 +548,7 @@ function applyReports(data){
  if(!live){if(selected)choose(null);removeCars(simVehicles);vehicles=[];live=true}
  const old=new Map(vehicles.map(v=>[v.id,v])),fleet=[];
  const gap=data.asOf-data.previousAsOf;
- const previous=new Map(gap>0&&gap<=30000&&Array.isArray(data.previous)?data.previous.map(r=>[r.id,r]):[]);
+ const previous=new Map(gap>0&&gap<=POLL_SECONDS*1500&&Array.isArray(data.previous)?data.previous.map(r=>[r.id,r]):[]);
  if(selected?.missing)old.set(selected.id,selected);
  for(const row of rows){
   let v=old.get(row.id);old.delete(row.id);
@@ -563,7 +563,7 @@ function applyReports(data){
   v.missing=false;const firstFix=!v.fix;
   const prev=previous.get(row.id);
   if(firstFix&&prev&&allowedProjected(prev))setFix(v,{...row,latitude:prev.latitude,longitude:prev.longitude},data.previousAsOf);
-  setFix(v,row,data.asOf);
+  setFix(v,row,data.asOf,data.refreshInMs);
   if(firstFix&&v.matched&&!v.rejoin){const p=position(v.l,v.d);v.x=p.x;v.z=p.z}
   moveReport(v,0);fleet.push(v)
  }
@@ -580,6 +580,7 @@ function expired(){useSimulation((failure||'Estimates out of date')+' · Simulat
 async function connect(requested){
  if(feedBusy)return;feedBusy=true;
  const epoch=sourceEpoch;
+ let nextPoll=POLL_SECONDS*1000;
  try{
   const res=await fetch('/api/positions',{cache:'no-store',signal:AbortSignal.timeout(20000)});
   const data=await res.json();
@@ -591,10 +592,10 @@ async function connect(requested){
   }
   if(!res.ok||!Array.isArray(data.positions))throw Error('unreachable');
   if(!Number.isFinite(data.asOf)||Math.abs(Date.now()-data.asOf)>60000)throw Error('stale');
+  if(Number.isFinite(data.refreshInMs))nextPoll=clamp(data.refreshInMs,500,POLL_SECONDS*1000);
   if(live&&data.asOf<=lastFeed.asOf)return;
   const first=!live;applyReports(data);failure='';
   if(first){
-   clearInterval(feedTimer);feedTimer=setInterval(()=>connect(),POLL_SECONDS*1000);
    if(requested?.line){
     const same=vehicles.find(v=>v.id===requested.id&&v.l.n===requested.line&&v.l.k===requested.type);
     const v=same||vehicles.find(v=>v.l.n===requested.line&&v.l.k===requested.type&&v.dir===requested.dir)||vehicles.find(v=>v.l.n===requested.line&&v.l.k===requested.type);
@@ -608,11 +609,17 @@ async function connect(requested){
   if(!live)toast(failure+' · Simulation active');
   else if(Date.now()-lastFeed.asOf>60000)expired();
   else toast(failure+' · Retrying')
- }finally{feedBusy=false}
+ }finally{
+  feedBusy=false;
+  if(live&&epoch===sourceEpoch){
+   clearTimeout(feedTimer);
+   feedTimer=setTimeout(()=>connect(),nextPoll)
+  }
+ }
 }
 function feedDialog(){
  const status=live?vehicles.length+' estimates fetched at '+new Date(lastFeed.asOf).toLocaleTimeString('sv-SE',{timeZone:'Europe/Stockholm'})+'. '+(lastFeed.unavailableModes?.length?'Unavailable modes include '+lastFeed.unavailableModes.join(', ')+'. ':'')+(lastFeed.truncatedModes?.length?'Results capped for '+lastFeed.truncatedModes.join(', ')+'.':''):'The positions, speeds and clock are simulated. You can switch to Västtrafik estimates when the local server is configured.';
- dialog('Vehicle data','<p>'+escapeHTML(status)+'</p><p>Trams, buses and ferries only. Commuter and regional trains are outside this map. All Västtrafik positions are estimates (0% measured GPS). Arrival times use matched operator reports when available, otherwise route distance and modelled speed. Platform assignments are approximate.</p><p>Motion is shown about 20 seconds behind the feed to smooth the gaps between reports. Västtrafik estimates locations between reported stops. These positions can differ from on-board GPS. The companion server needs a registered <a href="https://developer.vasttrafik.se/apis/13/v4" target="_blank" rel="noopener">Planera Resa v4</a> application.</p><button class="cta" id="linkFeed">'+(live?'Return to simulation':'Use Västtrafik estimates')+'</button>');
+ dialog('Vehicle data','<p>'+escapeHTML(status)+'</p><p>Trams, buses and ferries only. Commuter and regional trains are outside this map. All Västtrafik positions are estimates (0% measured GPS). Arrival times use matched operator reports when available, otherwise route distance and modelled speed. Platform assignments are approximate.</p><p>The map checks for estimates every '+POLL_SECONDS+' seconds. Motion usually trails the estimates by about one update to keep rides smooth. Västtrafik estimates locations between reported stops. These positions can differ from on-board GPS. The companion server needs a registered <a href="https://developer.vasttrafik.se/apis/13/v4" target="_blank" rel="noopener">Planera Resa v4</a> application.</p><button class="cta" id="linkFeed">'+(live?'Return to simulation':'Use Västtrafik estimates')+'</button>');
  click('linkFeed',()=>{$('dialog').close();if(live)useSimulation();else if(selected?.l.n==='10H'&&mode!=='map')toast('Historic 10H is simulation only');else connect(selected&&selected.l.n!=='10H'?{line:selected.l.n,type:selected.l.k,dir:selected.dir,ride:mode,view:seatType}:undefined)})
 }
 function describe(v){return v&&{id:v.id,line:v.l.n,type:v.l.k,destination:target(v),x:v.obj.position.x,z:v.obj.position.z,speed:v.stop?0:v.velocity,stop:v.stop?v.station:next(v)?.[1]||'',next:next(v)?.[1],distance:v.odometer,offset:deviation(v),at:v.at,source:v.report?'live':'simulation'}}

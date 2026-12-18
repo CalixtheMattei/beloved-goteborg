@@ -54,12 +54,14 @@ test('one cached OAuth grant and distinct transport queries, in-flight deduplica
   assert.deepEqual(a.positions.map(p=>p.isRealtimeJourney),[false,true,false]);
   assert.equal(new Set(a.positions.map(p=>p.id)).size,3);
   assert.doesNotMatch(JSON.stringify(a),/test-journey|test-id|fixture-secret|fixture-access/);
-  time+=14999;assert.equal((await feed()).asOf,100000);assert.equal(reads,3);
+  assert.equal(a.refreshInMs,5000);
+  time+=4999;const shared=await feed();
+  assert.equal(shared.asOf,100000);assert.equal(shared.refreshInMs,1);assert.equal(reads,3);
   time++;const b=await feed();assert.deepEqual(b.positions,a.positions);
   assert.equal(b.previousAsOf,a.asOf);
   assert.deepEqual(b.previous,a.positions.map(({id,latitude,longitude})=>({id,latitude,longitude})));
   assert.equal(reads,6);assert.equal(grants,1);
-  time+=76000;assert.equal((await feed()).previous,undefined);assert.equal(grants,1);assert.equal(reads,9);
+  time+=86000;assert.equal((await feed()).previous,undefined);assert.equal(grants,1);assert.equal(reads,9);
   time+=15000;await feed();assert.equal(grants,2);assert.equal(reads,12);
 });
 test('filter invalid coordinates and modes, sanitize display text and retain anonymous records',async()=>{
@@ -329,4 +331,48 @@ test('rejoining a mapped line blends the lateral correction instead of snapping 
   assert(Math.abs(v.z-prev)<.4)
  }
  assert(Math.abs(v.z-o.z)<.1)
+});
+test('five-second estimates maintain steady travel across refreshes and stop on a lost feed',()=>{
+ const row={latitude:57.706,longitude:11.966},o=projectReport(row);
+ const l=measure({k:'tram',p:[[o.x,o.z],[o.x+1800,o.z]],s:[]});
+ const point=(_,d)=>({x:o.x+d,z:o.z});
+ const step=.001,speed=(projectReport({...row,longitude:row.longitude+step}).x-o.x)/5;
+ for(const hz of [15,30,60]){
+  const v={l,velocity:0,odometer:0,dir:1};
+  setFix(v,row,1000);
+  for(let i=1;i<=6;i++){
+   const before=v.x,t=1000+i*5000;
+   setFix(v,{...row,longitude:row.longitude+i*step},t);
+   assert.equal(v.x,before);
+   for(let j=1;j<=hz*5;j++){
+    const prev=v.x;
+    stepFix(v,1/hz,t+1000*j/hz,point);
+    if(i>2)assert(Math.abs((v.x-prev)*hz-speed)<.6)
+   }
+   assert(Math.abs(v.x-v.fix.x)<speed*1.1)
+  }
+  for(let j=1;j<=hz*10;j++)stepFix(v,1/hz,36000+1000*j/hz,point);
+  assert(v.x<=v.fix.x+18.01);assert(v.velocity<.01)
+ }
+});
+test('a new visitor joins the cached interval in progress',()=>{
+ const row={latitude:57.706,longitude:11.966},o=projectReport(row);
+ const l=measure({k:'tram',p:[[o.x,o.z],[o.x+1800,o.z]],s:[]});
+ const v={l,velocity:0,odometer:0,dir:1};
+ setFix(v,row,1000);
+ setFix(v,{...row,longitude:11.967},6000,2000);
+ assert(Math.abs(v.d/v.fix.d-.6)<.001);
+ assert(v.fix.remaining>=2&&v.fix.remaining<2.5);
+});
+test('a single backwards correction cannot flip the camera on an established ride',()=>{
+ const row={latitude:57.706,longitude:11.966},o=projectReport(row);
+ const l=measure({k:'tram',p:[[o.x,o.z],[o.x+1800,o.z]],s:[]});
+ const v={l,velocity:0,odometer:0,dir:-1};
+ let t=1000;
+ for(const [offset,expected] of [[0,-1],[1,1],[.3,1],[.8,1],[.6,1],[.4,-1]]){
+  setFix(v,{...row,longitude:row.longitude+.001*offset},t);
+  assert.equal(v.dir,expected);
+  for(let i=1;i<=150;i++)stepFix(v,1/30,t+i*1000/30,(_,d)=>({x:o.x+d,z:o.z}));
+  t+=5000
+ }
 });

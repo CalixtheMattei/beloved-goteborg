@@ -73,8 +73,8 @@ export function arrivals(vehicles,p){
 
 // Display the interval between confirmed estimates. A warm server supplies
 // the previous point, so opening the map needn't wait for the next poll.
-export const POLL_SECONDS=20;
-export function setFix(v,row,at){
+export const POLL_SECONDS=5;
+export function setFix(v,row,at,refreshInMs=POLL_SECONDS*1000){
  const last=v.fix,elapsed=last?(at-last.at)/1000:0;
  if(last&&elapsed<=0)return;
  const {x,z}=projectReport(row);
@@ -87,7 +87,15 @@ export function setFix(v,row,at){
  // Do not chase an isolated erroneous fix across town. Keep the last
  // accepted pose until the provider confirms a plausible location.
  if(last&&elapsed<=60&&direct>42*elapsed+10)return;
- if(linked&&valid&&distance>12)v.dir=Math.sign(d-last.d);
+ // One backwards correction between stops need not mean a U-turn.
+ // Accept the first measured direction immediately, then require a second
+ // moving fix before turning an established ride around.
+ if(linked&&valid&&distance>5){
+  const dir=Math.sign(d-last.d);
+  if(!v.directionKnown||dir===v.dir||dir===v.pendingDir){
+   v.dir=dir;v.directionKnown=true;v.pendingDir=0
+  }else v.pendingDir=dir
+ }else if(!linked||!valid){v.directionKnown=false;v.pendingDir=0}
  const onRoute=matched&&(!linked||valid);
  if(!last)v.d=d;
  // Rejoin from our current position, even when the new fix lies far ahead.
@@ -100,9 +108,17 @@ export function setFix(v,row,at){
  if(!onRoute)v.rejoin=null;
  if(!last){v.x=x;v.z=z;v.pace=0}
  const speed=valid&&distance>2?distance/elapsed:0;
- if(last&&v.trackX==null&&valid)v.pace=Math.min(32,speed);
+ const horizon=clamp(refreshInMs/1000,0,POLL_SECONDS);
+ if(last&&v.trackX==null&&valid){
+  // When joining a warm feed, begin partway through the cached pair.
+  // Never reposition an already rendered vehicle at a refresh.
+  const fraction=1-horizon/POLL_SECONDS;
+  if(linked)v.d+=(d-v.d)*fraction;
+  else if(!onRoute){v.x+=(x-v.x)*fraction;v.z+=(z-v.z)*fraction}
+  v.pace=Math.min(32,speed)
+ }
  const atStop=onRoute&&v.l.s.some(s=>Math.abs(s[0]-d)<12);
- v.fix={x,z,d,at,matched:onRoute,speed,hasSpeed:valid,remaining:POLL_SECONDS,
+ v.fix={x,z,d,at,matched:onRoute,speed,hasSpeed:valid,remaining:horizon+.2,
   // A short braking margin bridges normal network jitter only. Never
   // forecast past a stop or keep driving for another poll on stale data.
   coast:atStop?0:Math.min(18,speed*1.5)};
@@ -115,13 +131,16 @@ export function stepFix(v,dt,now,position){
  const sx=v.trackX??oldX,sz=v.trackZ??oldZ;
  const dx=f.x-sx,dz=f.z-sz;
  const remaining=v.matched?(f.d-v.d)*v.dir:Math.hypot(dx,dz);
- const deadline=Math.min(f.remaining,Math.max(0,2*POLL_SECONDS-(now-f.at)/1000));
+ const deadline=Math.min(f.remaining,Math.max(0,60-(now-f.at)/1000));
  // Steer towards the measured endpoint over one display interval. Limit
  // acceleration and braking in metres/s², independent of display frequency.
  const brake=v.l.k==='ferry'?1.1:2.6,accel=v.l.k==='ferry'?.65:1.55;
  const coast=v.matched?Math.max(0,Math.min(f.coast,((nextStop(v)?.[0]??f.d)-f.d)*v.dir)):0;
- const target=Math.min(32,Math.max(0,remaining)/Math.max(1,deadline),
-  Math.sqrt(2*brake*Math.max(0,remaining+coast)));
+ // A moving sample is a waypoint. Braking to a halt at every waypoint
+ // produces a visible speed pulse, especially on faster lines.
+ const stopping=f.coast===0||deadline===0||remaining<0;
+ const target=Math.min(32,Math.max(0,remaining)/Math.max(.15,deadline),
+  stopping?Math.sqrt(2*brake*Math.max(0,remaining+coast)):Infinity);
  const pace=v.pace+clamp(target-v.pace,-brake*dt,accel*dt);
  const travel=Math.min(Math.max(0,remaining+coast),(v.pace+pace)*.5*dt);
  v.pace=Math.min(pace,travel/dt);
@@ -133,7 +152,8 @@ export function stepFix(v,dt,now,position){
   if(v.rejoin){
    const r=v.rejoin,start=position(v.l,r.d);
    r.elapsed+=dt;
-   const t=Math.min(1,r.elapsed/POLL_SECONDS),weight=1-t*t*(3-2*t);
+   // Lateral track corrections can cover a whole block, independent of poll rate.
+   const t=Math.min(1,r.elapsed/20),weight=1-t*t*(3-2*t);
    x+=(r.x-start.x)*weight;z+=(r.z-start.z)*weight;
    if(t===1)v.rejoin=null
   }

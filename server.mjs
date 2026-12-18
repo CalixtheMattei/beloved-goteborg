@@ -4,6 +4,7 @@
 // Västtrafik returns operator estimates, not direct GPS readings. See §§6.2.3 and 9:
 // https://github.com/vasttrafik/api-pr-docs/blob/main/docs/REST.md
 
+import {POLL_SECONDS} from './dist/transit.js';
 import {createHash} from 'node:crypto';
 import {readFile,realpath} from 'node:fs/promises';
 import {resolve,sep,extname} from 'node:path';
@@ -13,7 +14,7 @@ const API='https://ext-api.vasttrafik.se';
 const MODES=['tram','bus','ferry'];
 const BOUNDS={lowerLeftLat:57.615,lowerLeftLong:11.805,upperRightLat:57.805,upperRightLong:12.123};
 const MAX_RESULTS=200;
-const CACHE_MS=15_000;
+const CACHE_MS=POLL_SECONDS*1000;
 const HERE=fileURLToPath(new URL('.',import.meta.url));
 // Only modelled stop areas can be queried. No provider URLs, journey
 // references, or arbitrary query parameters are accepted from the browser.
@@ -58,7 +59,7 @@ export function createFeed({env=process.env,fetchImpl=globalThis.fetch,now=Date.
     if(res.status===429 || res.status===503){
       const h=res.headers.get('retry-after');
       const wait=h && /^\d+$/.test(h)?Number(h)*1000:Date.parse(h)-now();
-      retryAt=Math.max(retryAt,now()+Math.max(CACHE_MS,Number.isFinite(wait)?wait:60_000));
+      retryAt=Math.max(retryAt,now()+Math.max(15_000,Number.isFinite(wait)?wait:60_000));
     }
     return res;
   }
@@ -113,12 +114,12 @@ export function createFeed({env=process.env,fetchImpl=globalThis.fetch,now=Date.
       return {configured,asOf,positions,unavailableModes,truncatedModes,hasArrivals:true};
     }catch{return empty('provider_unavailable')}
   }
-  async function positions(){
+  async function snapshot(){
     if(!configured)return empty('not_configured');
     if(cached && now()<expires)return cached;
     if(now()<retryAt)return empty('provider_unavailable');
     if(!pending)pending=refresh().then(out=>{
-      if(cached?.asOf&&out.asOf>cached.asOf&&out.asOf-cached.asOf<=30_000){
+      if(cached?.asOf&&out.asOf>cached.asOf&&out.asOf-cached.asOf<=CACHE_MS*1.5){
         const previous=new Map(cached.positions.map(p=>[p.id,p]));
         out.previousAsOf=cached.asOf;
         out.previous=out.positions.flatMap(({id,type,line})=>{
@@ -126,10 +127,17 @@ export function createFeed({env=process.env,fetchImpl=globalThis.fetch,now=Date.
           return p?.type===type&&p.line===line?[{id,latitude:p.latitude,longitude:p.longitude}]:[]
         });
       }
-      cached=out;expires=now()+CACHE_MS;
+      // Measure from request start so provider latency is not added to every poll.
+      cached=out;expires=out.error?now()+15_000:out.asOf+CACHE_MS;
       return out;
     }).finally(()=>{pending=null});
     return pending;
+  }
+  async function positions(){
+    const data=await snapshot();
+    // Visitors sharing the same snapshot can request the next one as soon
+    // as it expires, even when they joined halfway through the interval.
+    return data.error?data:{...data,refreshInMs:Math.max(0,expires-now())};
   }
   // On-demand timetable comparisons for a selected ride or watched stop.
   // Never infer trip identity from a public line number and direction.
