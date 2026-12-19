@@ -4,9 +4,12 @@ let cabin,seatType='';
 import {initActivities} from './activities.js';
 import {openOverview} from './overview.js';
 import * as T from './three.js';
-import {world,V,vehicle,groundAt} from './world.js';
+import {fleetBody,fleetDetails,bendBus,modelFor} from './fleet.js';
+import {world,V,groundAt} from './world.js';
+import {tram,tramDetails,sectionOffsets} from './m33.js';
 import {streetNetwork} from './street.js';
 import {art,icon} from './art.js';
+const dressTrams=tramDetails(),dressFleet=fleetDetails();
 const $=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)],click=(id,fn)=>$(id).onclick=fn;
 all('[data-i]').forEach(e=>e.insertAdjacentHTML('afterbegin',icon(e.dataset.i)));
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
@@ -38,14 +41,15 @@ function updateLight(force=false){
  scene.background.set(night?0x182a4e:0xd9e8ef);scene.fog.color.copy(scene.background);drawArt()
 }
 function buildVehicles(){
- for(const k of ['bus','tram','ferry'])bodies[k]=vehicle(k);
+ bodies.tram=tram();
+ for(const k of ['bus','artic','ferry','river'])bodies[k]=fleetBody(k);
  const starts={11:3010,1:3480,3:3170,4:2630,5:3030,6:715,7:3580,8:4150,9:4880,2:3990,10:2830,12:3900,13:2340,286:348,60:2020,25:1500,17:1540,18:3130};
  for(let l of lines){
   measure(l);l.s=l.s.map(([d,n])=>[Math.min(d,l.len),n]);l.s.at(-1)[0]=l.len;
   const count=l.segment||l.n==='10H'?1:l.k==='ferry'?2:Math.min(7,Math.max(3,Math.ceil(l.len/3250)));
   for(let j=0;j<count;j++){
    let d=l.n==='10H'?3580:((starts[l.n]??l.len*.32)+l.len*j/count)%l.len,dir=j===1?-1:1;
-   let obj=bodies[l.k].clone(),pin=document.createElement('button');scene.add(obj);
+   let obj=bodies[modelFor(l)].clone(),pin=document.createElement('button');scene.add(obj);
    pin.className='pin';pin.style.background=color(l);pin.style.color=ink(l);pin.innerHTML=icon(l.k)+l.n;
    pinbox.append(pin);
    let v={id:l.k+l.n+"-"+j,odometer:0,l,obj,pin,d,dir,stop:0,velocity:l.k==='ferry'?4.5:6.4+j*.65,j};v.cruise=v.velocity;vehicles.push(v);
@@ -65,17 +69,26 @@ function move(v,t){
 }
 function articulate(v){
  const {l,obj}=v;
+ if(l.k==='bus'&&obj.visible)bendBus(v,position);
  if(l.k==='tram'&&obj.visible){
-  const inv=obj.quaternion.clone().invert(),centre=v.report?position(l,v.d):obj.position;
+  const inv=obj.quaternion.clone().invert();
   for(let j=0;j<3;j++){
-   const off=[0,-10,10][j]*obj.scale.x,at=v.d-v.dir*off;
-   const body=obj.children[j],loc=position(l,at),a=position(l,at-v.dir*4.85),b=position(l,at+v.dir*4.85);
+   const off=sectionOffsets[j]*obj.scale.x,at=v.d-v.dir*off;
+   const body=obj.children[j],a=position(l,at-v.dir*4.85),b=position(l,at+v.dir*4.85);
    // Anchor the sections to the displayed centre, including when a
    // smoothed operator position is still returning to the route.
-   body.position.copy(loc).sub(centre).applyQuaternion(inv).divideScalar(obj.scale.x);
+   body.position.set(0,0,0);
    if(at<1||at>l.len-1){body.position.set(0,0,off/obj.scale.x);body.quaternion.identity();continue}
    body.rotation.order='YXZ';body.rotation.set(Math.atan2(b.y-a.y,Math.max(3,Math.hypot(a.x-b.x,a.z-b.z))),Math.atan2(a.x-b.x,a.z-b.z),0);
-   body.quaternion.premultiply(inv)
+   body.quaternion.premultiply(inv);
+   // Keep the two hinge centres together through sharp curves. Poses
+   // derived from three independent track tangents can leave an open gap.
+   if(j){
+    const half=sectionOffsets[j]/2,mid=obj.children[0];
+    const hinge=new V(0,0,half).applyQuaternion(mid.quaternion).add(mid.position);
+    const joined=new V(0,0,half).applyQuaternion(body.quaternion).add(hinge);
+    body.position.copy(joined)
+   }
   }
  }
 }
@@ -129,7 +142,7 @@ function stopReplay(){
 function toggleReplay(){
  if(replay){stopReplay();return}
  if(recording.length<2){toast('Keep riding to record a replay');return}
- const car={...selected,obj:selected.obj.clone()};
+ const car={...selected,obj:bodies[modelFor(selected.l)].clone()};
  replay={car,frames:recording.slice(),time:recording[0].t,index:0};
  scene.add(car.obj);$('replay').textContent='Back to ride';document.body.classList.add('replaying')
 }
@@ -149,7 +162,8 @@ function recorder(t){
  const a=r.frames[r.index],b=r.frames[r.index+1],f=(r.time-a.t)/(b.t-a.t);
  Object.assign(r.car,a,{d:a.d+(b.d-a.d)*f});
  r.car.obj.position.lerpVectors(a.pos,b.pos,f);r.car.obj.quaternion.slerpQuaternions(a.rot,b.rot,f);
- r.car.obj.visible=mode!=='driver';v.obj.visible=false
+ r.car.obj.visible=mode!=='driver';v.obj.visible=false;
+ if(!r.car.report||r.car.matched||r.car.l.k==='bus')articulate(r.car)
 }
 function updateCard(){
  if(!selected)return;
@@ -173,22 +187,61 @@ function initLabels(){
  const places=[['Brunnsparken',-11,-38],['Stenpiren',-568,41],['Centralstationen',296,-220],['Göta älv',-660,-424,1],['Kungsportsplatsen',63,295],['Lilla Bommen',-84,-403],['Domkyrkan',-224,231],['Järntorget',-1090,562],['Haga',-775,842],['Lindholmen',-1490,-231],['Ullevi',1010,95],['Korsvägen',1120,1390],['Nordstan',59,-232],['Vasaplatsen',-13,910],['Göteborgsoperan',-282,-422]];
  for(let [name,x,z,r] of places){let div=document.createElement('div');div.className='place'+(r?' river':'');div.textContent=name;pinbox.append(div);labels.push({div,p:new V(x,groundAt(x,z)+12,z),name,r})}
 }
+// Ease from a low front three-quarter tracking shot to a high view of
+// the collector and the full train. Dragging takes over at the current pose.
+let cinema=null;
+function cinematicRide(){
+ if(!selected)return;
+ if(cinema){ride('follow');return}
+ ride('follow');cinema={time:0,previous:rideDistance};seatType='cinema';
+ $('follow').classList.remove('active');$('cinema').classList.add('active');$('cinema').setAttribute('aria-pressed','true');
+}
+function endCinema(keepDistance=false){
+ if(!cinema)return;
+ if(!keepDistance)rideDistance=cinema.previous;
+ cinema=null;seatType='';$('cinema').classList.remove('active');$('cinema').setAttribute('aria-pressed','false');$('follow').classList.add('active')
+}
 function camera(){
  const rider=replay?.car||selected;
- cabin(rider?.l.k,mode==='driver'?seatType:'',Math.round((rider?.stop?0:rider?.velocity||0)*3.6),rider?.l.n,$('nextStop').textContent);
+ cabin(rider?.l.k,mode==='driver'?seatType:'',Math.round((rider?.stop?0:rider?.velocity||0)*3.6),rider?.l.n,$('nextStop').textContent,!!rider?.stop);
  if(free()){freeCamera();return}const map=mode==='map',seat=mode==='driver';
  let center=map?focus.clone():rider.obj.position.clone(),d=zoom,a=yaw,p=pitch;
  if(map)center.y=groundAt(center.x,center.z);
  if(!map){
-  const target=rider.obj.rotation.y;heading+=Math.atan2(Math.sin(target-heading),Math.cos(target-heading))*(1-Math.exp(-dt*5));
+  let target=rider.obj.rotation.y;
+  if(cinema&&!live&&!replay){
+   const a=position(rider.l,rider.d-14*rider.dir),b=position(rider.l,rider.d+23*rider.dir);
+   target=Math.atan2(a.x-b.x,a.z-b.z)
+  }
+  heading+=Math.atan2(Math.sin(target-heading),Math.cos(target-heading))*(1-Math.exp(-dt*5));
+  if(cinema){
+   if(!paused||live)cinema.time+=dt;
+   const phase=cinema.time*Math.PI/14;
+   const mix=.5-.5*Math.cos(phase);
+   const advance=Math.sin(phase)*1.8;
+   center.x-=Math.sin(heading)*advance;center.z-=Math.cos(heading)*advance;
+   const ferry=rider.l.k==='ferry',bus=rider.l.k==='bus';
+   const opening=ferry?.58:bus?.49:cam.aspect<.8?.285:.34;
+   look=Math.PI+opening+mix*(0.86-opening)-.32;
+   const distance=ferry?35+mix*12:bus?(modelFor(rider.l)==='artic'?17.8:13.6)+mix*10:25.8+mix*13.9;
+   rideDistance=distance*Math.max(1,Math.min(1.73+mix*.45,1.05/cam.aspect));
+   tilt=.084+1.018*mix**1.57-.59;
+   if(ferry)center.y+=1.75;else if(bus)center.y-=.36
+  }
   a=heading+look+(seat?seatOffset:.32);d=seat?0:rideDistance;p=seat?-.015:clamp(.59+tilt,.05,1.43);
   center.y+=seat?(rider.l.k==='ferry'?7:3.8):2;
-  if(seat){center.x-=Math.sin(a)*4;center.z-=Math.cos(a)*4}
+  if(seat){
+   const tram=rider.l.k==='tram',offset=tram?(seatType==='driver'?15.1:0):4;
+   const forward=tram?heading:a;
+   center.x-=Math.sin(forward)*offset;center.z-=Math.cos(forward)*offset;
+   if(tram)center.y=groundAt(center.x,center.z)+(seatType==='driver'?2.39:1.91)
+  }
  }
  cam.position.set(center.x+d*Math.cos(p)*Math.sin(a),center.y+d*Math.sin(p),center.z+d*Math.cos(p)*Math.cos(a));
  if(seat)cam.lookAt(center.x-Math.sin(a),center.y+Math.tan(tilt)-.025,center.z-Math.cos(a));else cam.lookAt(center);
- cam.near=map?Math.max(.5,d/230):.32;cam.fov=seat?76:map?40:56;cam.setViewOffset(innerWidth,innerHeight,0,innerWidth<641&&rider&&!seat?innerHeight*.09:0,innerWidth,innerHeight);cam.updateProjectionMatrix();cam.updateMatrixWorld();
- scene.fog.near=map?d*.92:150;scene.fog.far=map?d*2.8:1220;
+ cam.near=map?Math.max(.5,d/230):.32;cam.fov=seat?76:map?40:56;const room=cinema?(innerWidth<641?.04:document.body.classList.contains('folded')?.042:.124):0;
+ cam.setViewOffset(innerWidth,innerHeight,-innerWidth*room,innerWidth<641&&rider&&!seat?innerHeight*.09:0,innerWidth,innerHeight);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+ scene.fog.near=map?d*.92:85;scene.fog.far=map?d*2.8:880;
  $('compass').lastElementChild.style.transform='rotate('+a+'rad)';
  route.visible=layers.route&&map
 }
@@ -242,14 +295,15 @@ function controls(){
  click('compact',()=>{$('compact').textContent=document.body.classList.toggle('compact')?'Show details':'Hide details'});
  click('replay',toggleReplay);
  $('browse').ariaLabel='Browse lines';click('browse',()=>browse());click('close',()=>choose(null));click('stops',showStops);
- click('about',()=>dialog('Beloved Göteborg',`<p>Explore 13 tram lines, 18 city bus routes, additional local bus segments and three ferry routes. Historic 10H reconstructs the former line 10 through Gropegårdsgatan using modern track geometry. Choose a line or tap a vehicle, then select <b>Ride along</b>.</p><p>The map starts with Västtrafik operator estimates when connected, otherwise simulation. Historical rides and chosen starting stops use simulation. Vehicles reverse at the ends of simulated routes. The clock starts at Göteborg time and advances with simulation speed. Automatic lighting follows the local sun. Restore it under More. For travel, check <a target="_blank" href="https://www.vasttrafik.se/">Västtrafik</a>.</p><p>Drag to pan. Right-drag or use two fingers to rotate and tilt. Two-finger scroll pans. Pinch or use a mouse wheel to zoom. Space pauses the city. Escape leaves a ride.</p><small>Tram and bus routes from Västtrafik via Trafiklab GTFS Regional, October 2026 snapshot from <a target="_blank" href="https://agcghub.github.io/goteborg-bus-map/">Göteborg Public Transport</a>. One representative alignment per line, used in both directions. <a target="_blank" href="https://github.com/jussisaurio/hsl-3d">Helsinki transit in 3D</a> inspired the rides and side trips. <br><br><b>Göteborgs Stad · CC0</b><br><a href="https://catalog.goteborg.se/store/6/resource/2689" target="_blank">2025 orthophotos</a>, <a href="https://opengeodata.goteborg.se/files/hojdmodell/2022/hojdmodell_2022_en.pdf" target="_blank">2022 laser-derived terrain</a> sampled on an 8 m grid downtown, with outer terrain interpolated from city survey points on a 50 m grid and <a href="https://catalog.goteborg.se/store/6/resource/6500" target="_blank">Baskarta</a> roof contours, tree and lamp positions. 10,108 central and 20,882 outer building sections reconstructed from city data and 833 from OpenStreetMap. Roof slopes, façades, lighting, bridge decks and vegetation shapes are illustrative. Pedestrians and cars follow selected mapped paths in a simulation. This independent model uses open surveys and does not include the city's Unreal Engine project.<br><br>Additional building and ferry geometry from <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a> via OpenFreeMap and OpenMapTiles. <a href="city.json" download>Download the derived map data</a> under ODbL. Rendered with <a target="_blank" href="three-LICENSE.txt">Three.js</a>. <a href="dm-LICENSE.txt" target="_blank">DM Sans</a>.</small>`));
+ click('about',()=>dialog('Beloved Göteborg',`<p>Explore 13 tram lines, 18 city bus routes, additional local bus segments and three ferry routes. Historic 10H reconstructs the former line 10 through Gropegårdsgatan using modern track geometry. Choose a line or tap a vehicle, then select <b>Ride along</b>.</p><p>The map starts with Västtrafik operator estimates when connected, otherwise simulation. Historical rides and chosen starting stops use simulation. Vehicles reverse at the ends of simulated routes. The clock starts at Göteborg time and advances with simulation speed. Automatic lighting follows the local sun. Restore it under More. For travel, check <a target="_blank" href="https://www.vasttrafik.se/">Västtrafik</a>.</p><p>Drag to pan. Right-drag or use two fingers to rotate and tilt. Two-finger scroll pans. Pinch or use a mouse wheel to zoom. Space pauses the city. Escape leaves a ride.</p><small>The M33B, electric city buses and two river ferry designs are illustrative. The feed does not identify individual models. Select Cinema or press C on any ride. Follow restores the manual camera. <br><br>Tram and bus routes from Västtrafik via Trafiklab GTFS Regional, October 2026 snapshot from <a target="_blank" href="https://agcghub.github.io/goteborg-bus-map/">Göteborg Public Transport</a>. One representative alignment per line, used in both directions. <a target="_blank" href="https://github.com/jussisaurio/hsl-3d">Helsinki transit in 3D</a> inspired the rides and side trips. <br><br><b>Göteborgs Stad · CC0</b><br><a href="https://catalog.goteborg.se/store/6/resource/2689" target="_blank">2025 orthophotos</a>, <a href="https://opengeodata.goteborg.se/files/hojdmodell/2022/hojdmodell_2022_en.pdf" target="_blank">2022 laser-derived terrain</a> sampled on an 8 m grid downtown, with outer terrain interpolated from city survey points on a 50 m grid and <a href="https://catalog.goteborg.se/store/6/resource/6500" target="_blank">Baskarta</a> roof contours, tree and lamp positions. 10,108 central and 20,882 outer building sections reconstructed from city data and 833 from OpenStreetMap. Selected walls along line 10 use <a href="facades/credits.html" target="_blank">photographs of those buildings</a>. Other buildings reuse Göteborg window and balcony samples. Add <code>facades=matched</code> to the URL to hide those samples. Shopfronts, roof slopes, lighting, bridge decks and vegetation shapes are illustrative. Pedestrians and cars follow selected mapped paths in a simulation. This independent model uses open surveys and does not include the city's Unreal Engine project.<br><br>Additional building and ferry geometry from <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a> via OpenFreeMap and OpenMapTiles. <a href="city.json" download>Download the derived map data</a> under ODbL. Rendered with <a target="_blank" href="three-LICENSE.txt">Three.js</a>. <a href="dm-LICENSE.txt" target="_blank">DM Sans</a>.</small>`));
  $('dialog').querySelector('button').onclick=()=>$('dialog').close();$('dialog').onclick=e=>{if(e.target===$('dialog')){const b=e.target.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)e.target.close()}};
+ click('cinema',()=>{if(!cinema)cinematicRide()});
  click('ride',()=>ride(mode==='map'?'follow':'map'));for(let k of ['follow','driver','exit'])click(k,()=>ride(k==='exit'?'map':k));
  click('night',()=>{manualLight=!night;savePref('night',manualLight);updateLight(true)});
  click('pause',()=>{paused=!paused;$('pause').innerHTML=icon(paused?'play':'pause');$('pause').ariaLabel=paused?'Resume simulation':'Pause simulation'});
  all('.speed').forEach(e=>e.onclick=()=>{speed=parseInt(e.textContent);if(paused)$('pause').click();all('.speed').forEach(b=>b.classList.toggle('active',b===e))});
- click('home',home);click('compass',()=>{if(mode==='map')yaw=0;else{look=tilt=0}});
- function zoomBy(f){tour=0;if(free()){alt=clamp(alt*f,2,900);return}if(mode==='driver')ride('follow');if(mode==='map')zoom=clamp(zoom*f,85,1980);else rideDistance=clamp(rideDistance*f,38,280)}
+ click('home',home);click('compass',()=>{endCinema();if(mode==='map')yaw=0;else{look=tilt=0}});
+ function zoomBy(f){endCinema(true);tour=0;if(free()){alt=clamp(alt*f,2,900);return}if(mode==='driver')ride('follow');if(mode==='map')zoom=clamp(zoom*f,85,1980);else rideDistance=clamp(rideDistance*f,21,280)}
  click('plus',()=>zoomBy(.74));click('minus',()=>zoomBy(1.35));
  click('layers',()=>{$('layerbox').hidden=!$('layerbox').hidden});
  $('switches').innerHTML=Object.keys(layers).map((k,i)=>'<label class="switch">'+['Trams','Buses','Ferry','Place names','Selected route'][i]+'<input type="checkbox" name="'+k+'" checked></label>').join('');
@@ -261,7 +315,7 @@ function controls(){
  const wheel=e.deltaMode!==0||(!e.deltaX&&Number.isInteger(e.deltaY)&&Math.abs(e.deltaY)>=50&&e.deltaY%10===0);
  if(mode==='map'&&!e.ctrlKey&&!e.metaKey&&!wheel){pan(-e.deltaX,-e.deltaY);return}
  zoomBy(Math.exp(clamp(e.deltaY*.0015,-.4,.4)))};
- el.onpointerdown=e=>{tour=0;el.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])};
+ el.onpointerdown=e=>{endCinema(true);tour=0;el.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])};
  el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>pointers.delete(e.pointerId);
  el.onpointermove=e=>{
  const prev=pointers.get(e.pointerId);if(!prev)return;
@@ -286,6 +340,7 @@ function pref(k,d){try{return JSON.parse(localStorage.getItem('gbg:'+k))??d}catc
 const favorites=new Set(pref('saved',[]));
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(toastHandle);toastHandle=setTimeout(()=>$('toast').hidden=true,3600)}
 function resetCamera(){
+ endCinema();
  seatType='';$('passenger').classList.remove('active');
  look=tilt=seatOffset=0;tour=0;stick=[0,0];$('wander').hidden=$('stick').hidden=true;$('seat').textContent=selected?.l.k==='ferry'?'Deck':'Side';
  $('driver').textContent=selected?.l.k==='ferry'?'Captain':'Driver';$('seat').classList.remove('active')
@@ -506,7 +561,7 @@ function postcard(){
 }
 function fold(){document.body.classList.toggle('folded');$('unfold').hidden=!document.body.classList.contains('folded')}
 function optionsMenu(){
- const opts=[...(selected&&mode!=='map'?[['Get off','Walk beside this vehicle',()=>{const v=selected,p=v.obj.position;wander('walk',p.x+4*Math.cos(v.obj.rotation.y),p.z-4*Math.sin(v.obj.rotation.y))}]]:[]),['Ride the old 10','Guldheden via Gropegårdsgatan',()=>boardAt(lines.find(l=>l.n==='10H'))],['Surprise ride','R',surprise],['Walk','WASD · Shift to run',()=>wander('walk')],['Fly','Q up · Z down',()=>wander('fly')],['City tour','70 seconds',flyover],['Postcard','Save a picture · P',postcard],['Sound '+(sound?'on':'off'),'Engine and stop announcements',toggleSound],['Automatic lighting',manualLight==null?'Following the sun':'Restore local sunrise and sunset',()=>{manualLight=null;savePref('night',null);updateLight(true);toast('Automatic lighting on')}],['Hide controls','H',fold],['Vehicle data',live?'Västtrafik estimates':'Simulation',feedDialog]];
+ const opts=[...(selected?[[cinema?'Exit cinema':'Cinema ride','Follow this vehicle from low to high · C',cinematicRide]]:[]),...(selected&&mode!=='map'?[['Get off','Walk beside this vehicle',()=>{const v=selected,p=v.obj.position;wander('walk',p.x+4*Math.cos(v.obj.rotation.y),p.z-4*Math.sin(v.obj.rotation.y))}]]:[]),['Ride the old 10','Guldheden via Gropegårdsgatan',()=>boardAt(lines.find(l=>l.n==='10H'))],['Surprise ride','R',surprise],['Walk','WASD · Shift to run',()=>wander('walk')],['Fly','Q up · Z down',()=>wander('fly')],['City tour','70 seconds',flyover],['Postcard','Save a picture · P',postcard],['Sound '+(sound?'on':'off'),'Engine and stop announcements',toggleSound],['Automatic lighting',manualLight==null?'Following the sun':'Restore local sunrise and sunset',()=>{manualLight=null;savePref('night',null);updateLight(true);toast('Automatic lighting on')}],['Hide controls','H',fold],['Vehicle data',live?'Västtrafik estimates':'Simulation',feedDialog]];
  dialog('Explore Göteborg','<div class="choices">'+opts.map(([title,desc])=>'<button><span>'+title+'<small>'+desc+'</small></span></button>').join('')+'</div>');
  all('.choices button').forEach((e,i)=>e.onclick=()=>{$('dialog').close();opts[i][2]()})
 }
@@ -527,9 +582,10 @@ function moveReport(v,t){
  obj.position.set(v.x,l.k==='ferry'?.58:groundAt(v.x,v.z)+.16,v.z);
  obj.visible=layers[l.k]&&!(mode==='driver'&&v===selected);
  obj.scale.setScalar(mode==='map'?clamp(zoom/490,1,1.9):1);
- if(l.k==='tram'&&v.matched)articulate(v);
+ if(l.k==='bus')bendBus(v,position);
+ else if(l.k==='tram'&&v.matched)articulate(v);
  else if(v.articulated){
-  for(let i=0;i<3;i++){obj.children[i].position.set(0,0,[0,-10,10][i]);obj.children[i].quaternion.identity()}
+  for(let i=0;i<3;i++){obj.children[i].position.set(0,0,sectionOffsets[i]);obj.children[i].quaternion.identity()}
  }
  v.articulated=l.k==='tram'&&v.matched;
 }
@@ -543,7 +599,7 @@ function useSimulation(msg){
  sourceEpoch++;clearTimeout(feedTimer);if(!live)return;choose(null);removeCars(vehicles);live=false;vehicles=simVehicles;for(const v of vehicles){scene.add(v.obj);pinbox.append(v.pin)}feedUI();if(msg)toast(msg)
 }
 function applyReports(data){
- const rows=data.positions.filter(r=>r&&Object.hasOwn(bodies,r.type)&&typeof r.line==='string'&&Number.isFinite(r.latitude)&&Number.isFinite(r.longitude)&&allowedProjected(r));
+ const rows=data.positions.filter(r=>r&&Object.hasOwn(layers,r.type)&&['bus','ferry','tram'].includes(r.type)&&typeof r.line==='string'&&Number.isFinite(r.latitude)&&Number.isFinite(r.longitude)&&allowedProjected(r));
  if(!rows.length&&!live)throw Error('No matching vehicles in the map area.');
  if(!live){if(selected)choose(null);removeCars(simVehicles);vehicles=[];live=true}
  const old=new Map(vehicles.map(v=>[v.id,v])),fleet=[];
@@ -554,7 +610,7 @@ function applyReports(data){
   let v=old.get(row.id);old.delete(row.id);
   if(!v){
    const l=lines.find(l=>l.n===row.line&&l.k===row.type&&l.n!=='10H')||{n:row.line,k:row.type,d:[row.destination||'Unknown',row.destination||'Unknown'],s:[],p:[],unmapped:true};
-   const obj=bodies[l.k].clone(),pin=document.createElement('button');scene.add(obj);pinbox.append(pin);
+   const obj=bodies[modelFor(l)].clone(),pin=document.createElement('button');scene.add(obj);pinbox.append(pin);
    pin.className='pin';pin.style.background=color(l);pin.style.color=ink(l);pin.innerHTML=icon(l.k)+escapeHTML(l.n);
    const reverse=originIndex(l,row.destination)===0||normal(row.destination).includes(normal(l.d[1]));
    v={id:row.id,l,obj,pin,dir:reverse?-1:1,velocity:0,odometer:0,j:0,stop:0};
@@ -670,7 +726,7 @@ function initializeTrips(data){
  window.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]')||e.target.matches('input,select,textarea'))return;
   const k=e.key.toLowerCase();keys.add(k);if(e.repeat)return;
-  const cmd={g:()=>trips.open(),t:()=>trips.open('ticket'),p:postcard,h:fold,r:surprise,'/':searchStops,m:overview,e:()=>{if(free())closestRide();else if(selected&&mode!=='map'){const p=selected.obj.position;wander('walk',p.x+4,p.z)}}};
+  const cmd={c:cinematicRide,g:()=>trips.open(),t:()=>trips.open('ticket'),p:postcard,h:fold,r:surprise,'/':searchStops,m:overview,e:()=>{if(free())closestRide();else if(selected&&mode!=='map'){const p=selected.obj.position;wander('walk',p.x+4,p.z)}}};
   if(cmd[k]){e.preventDefault();cmd[k]()}
  });
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>keys.clear());
@@ -704,7 +760,8 @@ function initializeTrips(data){
  if(['quiz','spot','race','music','dispatch','ticket','daily','stamps'].includes(q.get('activity')))trips.open(q.get('activity'))
 }
 function restoreView(r){
- if(r.view==='passenger')$('passenger').click();
+ if(r.view==='cinema'&&selected){if(!cinema)cinematicRide()}
+ else if(r.view==='passenger')$('passenger').click();
  else if(r.view==='side')$('seat').click();
  else if(['driver','follow'].includes(r.ride))ride(r.ride)
 }
@@ -714,7 +771,7 @@ async function start(){
  $('status').textContent='Loading municipal imagery…';
  renderer=new T.WebGLRenderer({canvas:el,antialias:true,powerPreference:'high-performance'});scene=new T.Scene();scene.background=new T.Color(0xd9e8ef);scene.fog=new T.Fog(0xd9e8ef,950,2400);cam=new T.PerspectiveCamera(40,1,.35,7300);
  cabin=initCabin(cam,scene);resize();window.addEventListener('resize',resize);
- light=await world(data,scene,renderer,dem);buildVehicles();streets=streetNetwork(lines,position,scene);initLabels();controls();choose(vehicles.find(v=>v.l.n==='10H'));home();initializeTrips(data);
+ light=await world(data,scene,renderer,dem);buildVehicles();streets=streetNetwork(lines,position,scene);initLabels();controls();choose(null);home();initializeTrips(data);
  let last=performance.now(),upd=0;
  function animate(t){
   dt=clamp((t-last)/1000,0,.2);last=t;
@@ -729,7 +786,11 @@ async function start(){
    }
    updateCard()
   }
-  camera();pins();const track=mode==='map'||free()?focus:(replay?.car||selected).obj.position;streets(track.x,track.z,mode!=='map'||zoom<420);light.update(track.x,track.z,mode==='map'?zoom:200,dt,delta,vehicles);renderer.render(scene,cam);requestAnimationFrame(animate)
+  camera();
+  const fleet=replay?[...vehicles,replay.car]:vehicles;
+  dressTrams(fleet,cam,night,target,color,ink);dressFleet(fleet,cam,target);
+  pins();
+  const track=mode==='map'||free()?focus:(replay?.car||selected).obj.position;streets(track.x,track.z,mode!=='map'||zoom<420);light.update(track.x,track.z,mode==='map'?zoom:200,dt,delta,vehicles);renderer.render(scene,cam);requestAnimationFrame(animate)
  }
  animate(last);$('load').hidden=true
 }

@@ -14,7 +14,45 @@ export function initCabin(cam,scene){
  const canvas=document.createElement('canvas');canvas.width=768;canvas.height=186;
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;
  const screen=new T.MeshBasicMaterial({map:tex});
+ const next=document.createElement('canvas');next.width=1024;next.height=110;
+ const info=new T.CanvasTexture(next);info.colorSpace=T.SRGBColorSpace;
+ const stopDisplay=new T.MeshBasicMaterial({map:info});
  const black='#0d1926',slate='#344759',light='#9aacb7',steel='#637888',yellow='#ffc533';
+ // Rounded grab rails, patterned seat shells and the passenger information
+ // display are anchored in the tram camera, like the existing dashboard.
+ function fittings(g,seat){
+  function rail(points,r,c){
+   const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+   g.add(new T.Mesh(new T.TubeGeometry(path,24,r,8,false),material(c)))
+  }
+  for(const s of [-1,1]){
+   rail([[1.21*s,-1.12,-1.43],[1.14*s,.31,-1.43],[1.04*s,.88,-1.43],[.87*s,.95,-1.43],[.53*s,.95,-1.43]],.071,black);
+   rail([[1.25*s,-1.15,-1.42],[1.19*s,.33,-1.42],[1.09*s,.88,-1.42],[.94*s,.99,-1.42],[.53*s,.99,-1.42]],.034,'#dcd7c8')
+  }
+  if(seat==='driver'){
+   rail([[-.64,-.81,-1.405],[-.44,-.72,-1.405],[-.28,-.48,-1.405]],.012,black);
+   rail([[-.52,-.72,-1.408],[-.1,-.59,-1.408],[.46,-.41,-1.408]],.014,'#17202b');
+   for(const s of [-1,1]){
+    bar(g,s*.86,-.774,-1.26,.66,.099,.19,'#26323b');
+    for(let i=0;i<6;i++)bar(g,s*(.56+.085*i),-.744,-1.154,.061,.031,.011,i===3?'#ffc459':'#526170');
+    bar(g,s*.97,.82,-1.41,.2,.04,.045,'#66767c')
+   }
+   return
+  }
+  bar(g,0,.873,-1.305,1.012,.161,.064,black);
+  const led=new T.Mesh(new T.PlaneGeometry(.96,.105),stopDisplay);
+  led.position.set(0,.873,-1.265);g.add(led);
+  for(const s of [-1,1]){
+   rail([[s*.92,-.94,-1.31],[s*.92,.66,-1.31],[s*.86,.8,-1.31],[s*.68,.82,-1.31]],.022,'#f3b12b');
+   bar(g,s*.92,-.316,-1.275,.067,.135,.041,'#344762');
+   bar(g,s*.92,-.303,-1.249,.048,.052,.025,'#e83e31');
+   if(seat==='passenger'){
+    const x=s*.8;
+    rail([[x-.187,-.782,-1.156],[x-.16,-.657,-1.155],[x,-.644,-1.155],[x+.16,-.657,-1.155],[x+.187,-.782,-1.156]],.021,'#a2b3b7');
+    for(let i=-3;i<=3;i++)bar(g,x+.059*i,-.887,-1.213,.013,.342,.008,i%2?'#306192':'#376993',.13)
+   }
+  }
+ }
  function build(type,seat){
   const g=new T.Group(),boat=type==='ferry';root.add(g);
   if(seat==='side'&&boat){
@@ -22,6 +60,7 @@ export function initCabin(cam,scene){
    for(const x of [-1.4,-.52,.52,1.4])bar(g,x,-.98,-1.7,.04,.96,.04,steel);
    bar(g,0,-.496,-1.7,6,.04,.055,'#b98959');return g
   }
+  if(type==='tram')fittings(g,seat);
   for(const side of [-1,1]){
    bar(g,side*1.04,0,-1.44,.076,2.4,.125,black,side*.1);
    bar(g,side*1.093,0,-1.44,.039,2.4,.13,steel,side*.1)
@@ -33,8 +72,10 @@ export function initCabin(cam,scene){
    bar(g,0,-.89,-1.45,6,.07,.19,black);
    bar(g,0,-.844,-1.45,6,.035,.16,light);
    if(!boat){
-    bar(g,-.805,0,-1.28,.031,2.33,.038,yellow);
-    bar(g,-.813,0,-1.28,.013,2.33,.04,'#ffe792');
+    if(type!=='tram'){
+     bar(g,-.805,0,-1.28,.031,2.33,.038,yellow);
+     bar(g,-.813,0,-1.28,.013,2.33,.04,'#ffe792')
+    }
     bar(g,0,.822,-1.28,5,.029,.035,yellow);
     for(const x of [-.47,.36]){
      bar(g,x,.704,-1.29,.033,.24,.026,black);
@@ -62,13 +103,20 @@ export function initCabin(cam,scene){
   }
   return g
  }
- let previous='';
- return function show(type,seat,kmh,line,stop){
+ let previous='',previousStop='';
+ return function show(type,seat,kmh,line,stop,atStop){
   root.visible=!!seat;if(!seat)return;
   const id=type+seat;
   if(!layouts.has(id))layouts.set(id,build(type,seat));
   for(const [k,g] of layouts)g.visible=k===id;
   root.scale.x=Math.min(1,cam.aspect*1.03);
+  if(type==='tram'&&seat!=='driver'&&previousStop!==line+'|'+stop+'|'+atStop){
+   previousStop=line+'|'+stop+'|'+atStop;
+   const ctx=next.getContext('2d');ctx.fillStyle='#061820';ctx.fillRect(0,0,1024,110);
+   ctx.fillStyle='#ffcb59';ctx.font='bold 76px DM';ctx.fillText(line,20,82,135);
+   ctx.fillStyle='#bccdd3';ctx.font='bold 35px DM';ctx.fillText(atStop?'NU':'NÄSTA',188,69);
+   ctx.fillStyle='#f5fbff';ctx.font='bold 60px DM';ctx.fillText(stop||'Göteborg',350,76,659);info.needsUpdate=true
+  }
   const state=[type,seat,kmh,line,stop].join('|');if(state===previous||seat!=='driver')return;
   previous=state;const c=canvas.getContext('2d');c.fillStyle='#061219';c.fillRect(0,0,768,186);
   c.fillStyle='#b9ffcf';c.font='bold 92px DM';c.fillText(kmh,18,119);c.font='bold 28px DM';c.fillText('km/h',137,116);

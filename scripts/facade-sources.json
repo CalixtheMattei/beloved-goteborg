@@ -1,0 +1,412 @@
+{
+  "ost18": {
+    "title": "Östra Hamngatan 26-28 i Göteborg.jpg",
+    "author": "Mattias Blomgren",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:%C3%96stra_Hamngatan_26-28_i_G%C3%B6teborg.jpg",
+    "width": 1280,
+    "height": 854,
+    "sha256": "e1175c15f7cd667826b0fc0b43dd199d8f9f107355b3d4d4b0cee82bdfd81deb"
+  },
+  "ost19": {
+    "title": "Östra Hamngatan 18-24 i Göteborg.jpg",
+    "author": "Mattias Blomgren",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:%C3%96stra_Hamngatan_18-24_i_G%C3%B6teborg.jpg",
+    "width": 1280,
+    "height": 854,
+    "sha256": "ed52fde38e784996e8fd2b40a396c9d7c65ade43ab714af09ef72e0ce0a4acff"
+  },
+  "ost20": {
+    "title": "Östra Hamngatan 2-16 i Göteborg.jpg",
+    "author": "Mattias Blomgren",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:%C3%96stra_Hamngatan_2-16_i_G%C3%B6teborg.jpg",
+    "width": 1280,
+    "height": 854,
+    "sha256": "728a31bac09b33f570168de0dc2199d69c3211197f1927193c3fefada76acd36"
+  },
+  "br8": {
+    "title": "Brunnsparken Göteborg 2.jpg",
+    "author": "Alicia Fagerving",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Brunnsparken_G%C3%B6teborg_2.jpg",
+    "width": 1280,
+    "height": 960,
+    "sha256": "b77ff6d504ba08bc71fc9c01aef43a606c6e3eb0650514f6fc98ac16fa3464d9"
+  },
+  "vas12": {
+    "title": "Vasaplatsen 6.jpg",
+    "author": "Vogler",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Vasaplatsen_6.jpg",
+    "width": 1280,
+    "height": 980,
+    "sha256": "ec4dbc43e16182aab785ba64cf506314413b716dcbac7eb32c075a5559df1329"
+  },
+  "vas19": {
+    "title": "Vasaplatsen 10-Vasagatan 38.jpg",
+    "author": "Vogler",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Vasaplatsen_10-Vasagatan_38.jpg",
+    "width": 1280,
+    "height": 937,
+    "sha256": "a0729b67d4b7d259606666601fdfd451502fbb831ba192bd8481da4e4a2771f9"
+  },
+  "kap5": {
+    "title": "Kapellplatsen 2 i Göteborg.JPG",
+    "author": "Historiker",
+    "license": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Kapellplatsen_2_i_G%C3%B6teborg.JPG",
+    "width": 1280,
+    "height": 857,
+    "sha256": "eea9a46363b898727200adf4d6eb1a7d6503dd2ab5a7503ad720ce1f412470c4"
+  },
+  "kap6": {
+    "title": "Kapellplatsen 1 i Göteborg.JPG",
+    "author": "Historiker",
+    "license": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Kapellplatsen_1_i_G%C3%B6teborg.JPG",
+    "width": 1280,
+    "height": 857,
+    "sha256": "15f04b844df2429b207ee24bf77d1ec3dc2b7208f2da3fbcdd73bbeda06a4dc2"
+  },
+  "kap8": {
+    "title": "Kapellplatsen i Göteborg 02.JPG",
+    "author": "Historiker",
+    "license": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Kapellplatsen_i_G%C3%B6teborg_02.JPG",
+    "width": 1280,
+    "height": 857,
+    "sha256": "e272cf9c3ce2c070b50a75d6c0e2abeb5088b2c53e6f44482ea505bb7cbf72ce"
+  },
+  "gul2": {
+    "title": "Drfries vyfranbiblioteket.jpg",
+    "author": "Mangan2002",
+    "license": "CC BY 3.0",
+    "terms": "https://creativecommons.org/licenses/by/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Drfries_vyfranbiblioteket.jpg",
+    "width": 400,
+    "height": 300,
+    "sha256": "358712216fca1b5d2febf608e54b529207c94ff3642ecdbb34a5a76345ecff4b"
+  },
+  "guld5": {
+    "title": "Södra Guldheden, Dr Saléns gata S4025693.jpg",
+    "author": "Andersreilund",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:S%C3%B6dra_Guldheden,_Dr_Sal%C3%A9ns_gata_S4025693.jpg",
+    "width": 1280,
+    "height": 1055,
+    "sha256": "15a71bfcc49855e696ea3f2f762a0c87b79cd30dcd57137155657c57d2cdbff5"
+  },
+  "pal5": {
+    "title": "Palacehuset 2.jpg",
+    "author": "Ojan",
+    "license": "Public domain",
+    "terms": null,
+    "page": "https://commons.wikimedia.org/wiki/File:Palacehuset_2.jpg",
+    "width": 1280,
+    "height": 960,
+    "sha256": "ca1a29224e3a07d178fda21450e6eda16b4eda5c5c8c3b3c7ba00b6313b816db"
+  },
+  "pal0": {
+    "title": "Palacehuset.jpg",
+    "author": "Ojan",
+    "license": "Public domain",
+    "terms": null,
+    "page": "https://commons.wikimedia.org/wiki/File:Palacehuset.jpg",
+    "width": 1280,
+    "height": 960,
+    "sha256": "1574d01138c83e11fb99277d0f7265ed34f1ca30ba56f2fe9b1cc9710f87eddb"
+  },
+  "geoall88": {
+    "title": "Aschebergsgatan 7.jpg",
+    "author": "Alicia Fagerving",
+    "license": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Aschebergsgatan_7.jpg",
+    "width": 1280,
+    "height": 1707,
+    "sha256": "8f79d56655e1e9b7c70208491f316ea30ddd9784d1d864eb1a2df9719f3e71d1"
+  },
+  "geoall99": {
+    "title": "Aschebergsgatan 21.jpg",
+    "author": "Vogler",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Aschebergsgatan_21.jpg",
+    "width": 1280,
+    "height": 925,
+    "sha256": "c01b106c2e0dda1ccd68dd8ebf94f98d62d253ae17914b56fd0352995b7be435"
+  },
+  "geoall121": {
+    "title": "Aschebergsgatan 31-23.jpg",
+    "author": "Vogler",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Aschebergsgatan_31-23.jpg",
+    "width": 1280,
+    "height": 860,
+    "sha256": "1af49a3442bd66da4c4c9d9ca681b4cc8fb1d40a23f6e78c241625213c4cfdc3"
+  },
+  "geoall158": {
+    "title": "090712 Valandhuset.jpg",
+    "author": "Fluff",
+    "license": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:090712_Valandhuset.jpg",
+    "width": 1280,
+    "height": 861,
+    "sha256": "09350265e6afce2a00e87b079f97e0a9c4a0e5b0cebab1a982d832353c184ab0"
+  },
+  "geoall182": {
+    "title": "Kungsportsavenyn 2, 2019 (02).jpg",
+    "author": "Bahnfrend",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Kungsportsavenyn_2,_2019_(02).jpg",
+    "width": 1280,
+    "height": 850,
+    "sha256": "b3d6a4d72284b3afb8ff08a18d06caff16c8b51b9e29615cba1c8000d58cb4fc"
+  },
+  "geoall351": {
+    "title": "Vasagatan 35 Gothenburg.jpg",
+    "author": "Vogler",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Vasagatan_35_Gothenburg.jpg",
+    "width": 1280,
+    "height": 1707,
+    "sha256": "40f71b1359062460070bc364937057012ce6f95bee70ab58f439da2c18ba6de8"
+  },
+  "geoall352": {
+    "title": "Vasagatan 33.jpg",
+    "author": "Vogler",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Vasagatan_33.jpg",
+    "width": 1280,
+    "height": 960,
+    "sha256": "5d91a1feee6284b5a35cfc5bfaae03a2aa274068d3f4080d42f883bceacb221c"
+  },
+  "geoall356": {
+    "title": "Vasagatan 33-Götabergsgatan 16.jpg",
+    "author": "Vogler",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Vasagatan_33-G%C3%B6tabergsgatan_16.jpg",
+    "width": 1280,
+    "height": 953,
+    "sha256": "7c98df84d93c454db487ab1c0d04baf6978babba444abb14ecc0f66766ac867c"
+  },
+  "aven0": {
+    "title": "Göteborg, Kungsportsavenyen 1.jpg",
+    "author": "Roy Olsen",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:G%C3%B6teborg,_Kungsportsavenyen_1.jpg",
+    "width": 1280,
+    "height": 853,
+    "sha256": "ad2f22230a7c02f394b53372e03a8a8383e7d5fb3fc22857edaa1f05484c1b39"
+  },
+  "avenyn9": {
+    "title": "Avenyn 16-22 Gbg hela fasaden.jpg",
+    "author": "Rolf Broberg",
+    "license": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Avenyn_16-22_Gbg_hela_fasaden.jpg",
+    "width": 1280,
+    "height": 973,
+    "sha256": "858e1d09665b3290a36f0a8b92d1a6f1541d9e31e80e225b1edce12b524b96c2"
+  },
+  "avenyn4": {
+    "title": "Kungsportsavenyn 2, 2019 (01).jpg",
+    "author": "Bahnfrend",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Kungsportsavenyn_2,_2019_(01).jpg",
+    "width": 1280,
+    "height": 852,
+    "sha256": "2145396d54de40c814e949abf19418630af371257a1934557c8eb9cea327b316"
+  },
+  "geoall312": {
+    "title": "Östra Hamngatan 33 i Göteborg.jpg",
+    "author": "Mattias Blomgren",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:%C3%96stra_Hamngatan_33_i_G%C3%B6teborg.jpg",
+    "width": 1280,
+    "height": 854,
+    "sha256": "6182d77c66a7ffbbc041321cd89202899168794f2e071f69ced53ac2a1e3e84a"
+  },
+  "geoall177": {
+    "title": "GS 450, Kungsportsavenyn, 2019 (01).jpg",
+    "author": "Bahnfrend",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:GS_450,_Kungsportsavenyn,_2019_(01).jpg",
+    "width": 1280,
+    "height": 853,
+    "sha256": "47d0f81a1f1600b82d3333acc6aa6038fda8a7a41071f6cc77286d72da007e4f"
+  },
+  "geoall127": {
+    "title": "Middle Aschebergsgatan, Gothenburg (June, 2025).jpg",
+    "author": "Christoffre",
+    "license": "CC BY 4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Middle_Aschebergsgatan,_Gothenburg_(June,_2025).jpg",
+    "width": 4032,
+    "height": 2268,
+    "sha256": "558bbf1bcda0df091262ed6918e9697be6174c6ecfe67e43c2016e56e84f6bd6"
+  },
+  "geoall1": {
+    "title": "Lindholmshamnen 25-19.jpg",
+    "author": "Vogler",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Lindholmshamnen_25-19.jpg",
+    "width": 1280,
+    "height": 933,
+    "sha256": "0679df5686e9f855981aeede666218d2c3da477ba56c093a97f97bc2d5835652"
+  },
+  "geoall118": {
+    "title": "Föreningsgatan 32 i Göteborg 01.JPG",
+    "author": "Historiker",
+    "license": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:F%C3%B6reningsgatan_32_i_G%C3%B6teborg_01.JPG",
+    "width": 1280,
+    "height": 956,
+    "sha256": "964fa684829b1fec78241ba22c73bc14fbc2320b75b81041d2838a7663ce9852"
+  },
+  "geoall122": {
+    "title": "Föreningsgatan 39-41.jpg",
+    "author": "Vogler",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:F%C3%B6reningsgatan_39-41.jpg",
+    "width": 1280,
+    "height": 934,
+    "sha256": "77db990045103300b6ff5592b7882e88da31579103c29407d1979a03d67ddc1c"
+  },
+  "geoall422": {
+    "title": "Lindholmspiren 2.jpg",
+    "author": "Vogler",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Lindholmspiren_2.jpg",
+    "width": 1280,
+    "height": 960,
+    "sha256": "c7ac842c98c5f59af673b06f3898e8c7d3609e30d26186d742aeca04a32aa4cf"
+  },
+  "geoall89": {
+    "title": "Aschebergsgatan 3 balcony.jpg",
+    "author": "Alicia Fagerving",
+    "license": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Aschebergsgatan_3_balcony.jpg",
+    "width": 1280,
+    "height": 1707,
+    "sha256": "c59764c76f0cc2dc9794eb3a30d95bf4beeae9e6dd0d49d2b002b5fd03faabc3"
+  },
+  "geoall424": {
+    "title": "Lindholmsallén 39-31.jpg",
+    "author": "Vogler",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Lindholmsall%C3%A9n_39-31.jpg",
+    "width": 1280,
+    "height": 960,
+    "sha256": "0a048e412adff55bcac08ab82c964e920a26b9c48c24f9fc7dd928292ef1dc15"
+  },
+  "geoall134": {
+    "title": "090627 Landala kapell.jpg",
+    "author": "Fluff",
+    "license": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:090627_Landala_kapell.jpg",
+    "width": 1280,
+    "height": 853,
+    "sha256": "5c38b4838b2c66951928f4996f3783e2940aed1a38cc0c003a8981af819dd80a"
+  },
+  "teat18": {
+    "title": "Stora Teatern September 2026 01.jpg",
+    "author": "ArildV",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Stora_Teatern_September_2026_01.jpg",
+    "width": 1280,
+    "height": 960,
+    "sha256": "d0cff7eb463cf7b41892e1caf8fe608755aa896403e63405d7a63c3d33471c6d"
+  },
+  "geoall87": {
+    "title": "Vasaplatsen 13.jpg",
+    "author": "Alicia Fagerving",
+    "license": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Vasaplatsen_13.jpg",
+    "width": 1280,
+    "height": 1707,
+    "sha256": "e86b9b2669c043fbfce2e572b0493302962d938905b3384ee5de7e3713d91ff4"
+  },
+  "geoall339": {
+    "title": "Vasagatan 46 01.jpg",
+    "author": "Alicia Fagerving",
+    "license": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Vasagatan_46_01.jpg",
+    "width": 1280,
+    "height": 1707,
+    "sha256": "faa4a16179f90b8baef58168cb4979bd7c2a4a8979794929cf5dac500b6677dc"
+  },
+  "geoall344": {
+    "title": "Vasagatan 48 02.jpg",
+    "author": "Alicia Fagerving",
+    "license": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Vasagatan_48_02.jpg",
+    "width": 1280,
+    "height": 960,
+    "sha256": "3955dbc743a56206828d26d35fffbe568acdfda64d6d5046a140e3a025405325"
+  },
+  "geoall347": {
+    "title": "Vasagatan 42 02.jpg",
+    "author": "Alicia Fagerving",
+    "license": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Vasagatan_42_02.jpg",
+    "width": 1280,
+    "height": 1707,
+    "sha256": "d031b24e94bb02105b1cf2fe2e691638f7699e9c04f73a3f4ebc1afbca72dd6d"
+  },
+  "geoall340": {
+    "title": "Vasagatan 46 04.jpg",
+    "author": "Alicia Fagerving",
+    "license": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Vasagatan_46_04.jpg",
+    "width": 1280,
+    "height": 1707,
+    "sha256": "720febb34ca4cf6283fa6b1d34af6a422b111655e71729194823b81f29f36649"
+  },
+  "geoall105": {
+    "title": "Vasaplatsen 10-Vasagatan 38.jpg",
+    "author": "Vogler",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Vasaplatsen_10-Vasagatan_38.jpg",
+    "width": 1280,
+    "height": 937,
+    "sha256": "a0729b67d4b7d259606666601fdfd451502fbb831ba192bd8481da4e4a2771f9"
+  }
+}

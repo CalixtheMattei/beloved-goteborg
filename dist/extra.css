@@ -108,3 +108,14 @@ body:has(#gbg-trips.platform[open]) :is(#top,#quick,#playback,#tools,#filters,#t
  #alarm{top:192px;max-width:calc(100vw - 80px);white-space:normal}
  body:has(#alarm:not([hidden])) #toast{top:250px;max-width:calc(100vw - 96px)}
 }
+
+/* Keep both exterior modes reachable alongside the cabin views. */
+#view{white-space:nowrap;width:max-content;max-width:calc(100vw - 16px)}
+@media(max-width:540px){
+ #view{gap:1px;padding:4px}
+ #view button{min-width:0;padding:0 clamp(4px,1.35vw,8px);font-size:clamp(11px,3.35vw,14px)}
+ #view #exit{font-size:0;gap:0}
+ #view #exit svg{width:17px}
+ #view i{display:none}
+}
+@media(min-width:1301px) and (max-width:1520px){#view{top:96px}}

@@ -1,0 +1,103 @@
+// Approximate stands traced on the Göteborgs Stad orthophotos bundled in
+// dist/ten. Coordinates are within a 512 m tile, on a 320-unit preview.
+// Only interpolate inside these boundaries. Individual stems are estimates.
+import {readFileSync,writeFileSync} from 'node:fs';
+const stands=[
+ [6,8,[[106,0],[162,0],[180,50],[174,98],[153,123],[130,116],[157,72],[146,39],[114,45]]],
+ [6,8,[[194,109],[241,94],[310,113],[312,154],[266,136],[205,134]]],
+ [6,8,[[74,99],[128,122],[110,153],[65,193],[43,165]]],
+ [6,8,[[53,240],[76,197],[116,167],[131,174],[119,215],[83,246]]],
+ [6,8,[[122,226],[157,232],[192,281],[206,320],[169,320],[141,285]]],
+ [6,8,[[293,184],[320,184],[320,277],[304,247]]],
+ [6,9,[[95,0],[145,0],[186,64],[232,118],[288,141],[320,160],[320,320],[0,320],[0,294],[80,210],[112,222],[146,170],[142,116],[108,78]]],
+ [6,9,[[0,105],[43,136],[91,195],[35,242],[0,250]]],
+ [6,9,[[182,0],[228,0],[250,49],[281,91],[292,127],[252,118],[217,83]]],
+ [6,9,[[284,18],[320,5],[320,95],[304,102]]],
+ [7,9,[[0,138],[50,186],[103,229],[111,320],[0,320]]],
+ [7,9,[[0,6],[82,0],[86,88],[58,125],[26,101]]],
+ [7,9,[[104,0],[142,25],[151,115],[211,168],[197,203],[157,158],[129,156],[90,93]]],
+ [7,9,[[142,0],[224,0],[222,83],[183,128],[159,72]]],
+ [6,10,[[0,0],[320,0],[320,127],[280,121],[244,94],[212,59],[111,38],[77,78],[0,130]]],
+ [6,10,[[209,72],[249,100],[284,161],[303,232],[260,258],[214,189],[166,149]]],
+ [7,10,[[0,0],[117,0],[111,56],[84,92],[35,70],[0,92]]],
+ [7,10,[[177,0],[246,0],[244,74],[255,112],[211,102],[184,64]]],
+ [7,10,[[182,124],[232,138],[288,238],[268,271],[196,191]]],
+ [6,7,[[50,247],[143,186],[167,233],[165,320],[111,320],[100,280]]]
+];
+function inside(x,z,p){
+ let hit=false;
+ for(let i=0,j=p.length-1;i<p.length;j=i++){
+  const [a,b]=p[i],[u,v]=p[j];
+  if((b>z)!==(v>z)&&x<(u-a)*(z-b)/(v-b)+a)hit=!hit
+ }
+ return hit
+}
+const data=JSON.parse(readFileSync('dist/city.json'));
+const cells=new Map(),cell=32;
+function index(x,z,u,v,r,test){
+ for(let i=Math.floor((Math.min(x,u)-r)/cell);i<=Math.floor((Math.max(x,u)+r)/cell);i++)
+  for(let j=Math.floor((Math.min(z,v)-r)/cell);j<=Math.floor((Math.max(z,v)+r)/cell);j++){
+   const k=i+','+j;if(!cells.has(k))cells.set(k,[]);
+   cells.get(k).push(test)
+  }
+}
+function path(p,r){
+ for(let i=1;i<p.length;i++){
+  const [x,z]=p[i-1],[u,v]=p[i],dx=u-x,dz=v-z;
+  index(x,z,u,v,r,(a,b)=>{
+   const t=Math.max(0,Math.min(1,((a-x)*dx+(b-z)*dz)/(dx*dx+dz*dz||1)));
+   return (a-x-t*dx)**2+(b-z-t*dz)**2<r*r
+  })
+ }
+}
+for(const [drive,p] of data.paths)path(p,drive?6:2.4);
+for(const l of data.lines)if(!l.historical)path(l.p,l.k==='tram'?11.8:6.5);
+for(const p of [...data.b.map(b=>b[2][0]),...data.outer.map(b=>b[1][0]),...data.w.map(w=>w[0])]){
+ const x=p.map(v=>v[0]),z=p.map(v=>v[1]);
+ if(Math.max(...z)<-1600||Math.min(...z)>3200||Math.max(...x)<-1900||Math.min(...x)>900)continue;
+ index(Math.min(...x),Math.min(...z),Math.max(...x),Math.max(...z),0,(x,z)=>inside(x,z,p));
+ path([...p,p[0]],3.8)
+}
+const reserve=(x,z,r)=>index(x,z,x,z,r,(a,b)=>(a-x)**2+(b-z)**2<r*r);
+for(const [x,z] of data.trees)reserve(x,z,5.6);
+let seed=197;
+const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+const stems=[];
+for(const [i,j,p] of stands){
+ const xx=p.map(v=>v[0]),zz=p.map(v=>v[1]);
+ for(let k=0;k<2000;k++){
+  const u=Math.min(...xx)+random()*(Math.max(...xx)-Math.min(...xx)),v=Math.min(...zz)+random()*(Math.max(...zz)-Math.min(...zz));
+  if(!inside(u,v,p))continue;
+  const x=Math.round(i*512-3200+u*1.6),z=Math.round(j*512-2500+v*1.6);
+  if(cells.get(Math.floor(x/cell)+','+Math.floor(z/cell))?.some(test=>test(x,z)))continue;
+  reserve(x,z,6+random()*5);stems.push([x,z])
+ }
+}
+// Some tree rows intersect the simplified rail alignment. Try the nearest
+// clear sidewalk on the same side, otherwise omit that stem in the renderer.
+const p=data.lines.find(l=>l.n==='10'&&l.k==='tram').p;
+const shifts={};
+for(const [a,b] of data.trees){
+ let distance=9.4,shift;
+ for(let i=1;i<p.length;i++){
+  const [x,z]=p[i-1],[u,v]=p[i],dx=u-x,dz=v-z;
+  if(a<Math.min(x,u)-10||a>Math.max(x,u)+10||b<Math.min(z,v)-10||b>Math.max(z,v)+10)continue;
+  const t=Math.max(0,Math.min(1,((a-x)*dx+(b-z)*dz)/(dx*dx+dz*dz||1)));
+  const X=x+dx*t,Z=z+dz*t,d=Math.hypot(X-a,Z-b);
+  if(d>=distance)continue;
+  distance=d;shift=[X,Z,(a-X)/(d||1),(b-Z)/(d||1)]
+ }
+ if(!shift)continue;
+ const [x,z,u,v]=shift,key=a+','+b;
+ if(key in shifts)continue;
+ shifts[key]=null;
+ for(const off of [11.95,13.3,14.7]){
+  const X=Math.round((x+off*u)*10)/10,Z=Math.round((z+off*v)*10)/10;
+  if(cells.get(Math.floor(X/cell)+','+Math.floor(Z/cell))?.some(test=>test(X,Z)))continue;
+  reserve(X,Z,5.6);shifts[key]=[X,Z];break
+ }
+}
+console.log(stems.length,'estimated trees',Object.values(shifts).filter(Boolean).length,'moved',Object.values(shifts).filter(v=>!v).length,'hidden');
+const rows=[];
+for(let i=0;i<stems.length;i+=14)rows.push(stems.slice(i,i+14).map(t=>JSON.stringify(t)).join(','));
+writeFileSync('dist/groves.js','// Generated by scripts/build-groves.mjs. Estimated positions.\nexport const groves=[\n'+rows.join(',\n')+'\n];\nexport const shifts='+JSON.stringify(shifts,null,1)+';\n')

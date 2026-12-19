@@ -376,3 +376,334 @@ test('a single backwards correction cannot flip the camera on an established rid
   t+=5000
  }
 });
+
+test('M33 pivots span 33 metres, share geometry and articulate independently',async()=>{
+ const {tram,sectionOffsets}=await import('./dist/m33.js');
+ const {Box3}=await import('./dist/three.js');
+ const body=tram(),copy=body.clone();
+ assert.deepEqual(body.children.map(s=>s.position.z),sectionOffsets);
+ const extent=new Box3().setFromObject(copy);
+ assert.ok(Math.abs(extent.max.z-extent.min.z-33)<.01);
+ const [mid,cab,tail]=copy.children;
+ assert.equal(cab.children[0].children[0].geometry,body.children[1].children[0].children[0].geometry);
+ cab.rotation.y=.27;
+ assert.equal(body.children[1].rotation.y,0);
+ assert.equal(mid.rotation.y,0);
+ assert.equal(tail.rotation.y,0)
+});
+
+test('near trams update displays, release the detail pool and retain the historic label',async t=>{
+ const {tram,tramDetails}=await import('./dist/m33.js');
+ const {PerspectiveCamera}=await import('./dist/three.js');
+ const seen=[];
+ const context={createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText:text=>seen.push(text)};
+ const previous={width:globalThis.innerWidth,doc:globalThis.document};
+ t.after(()=>{
+  if(previous.width===undefined)delete globalThis.innerWidth;else globalThis.innerWidth=previous.width;
+  if(previous.doc===undefined)delete globalThis.document;else globalThis.document=previous.doc
+ });
+ globalThis.innerWidth=390;
+ globalThis.document={createElement:()=>({getContext:()=>context})};
+ const body=tram(),cam=new PerspectiveCamera(),update=tramDetails();
+ const cars=Array.from({length:6},(_,i)=>({obj:body.clone(),l:{k:'tram',n:i?'10':'10H'},where:i?'Lindholmen':'Väderilsgatan'}));
+ cars.forEach((v,i)=>v.obj.position.z=-30-i*14);
+ const draw=list=>update(list,cam,false,v=>v.where,()=>'#ffffff',()=>'#000000');
+ draw(cars);
+ assert.deepEqual(cars.map(v=>v.obj.children[0].children.length),[2,2,2,2,1,1]);
+ assert.ok(seen.includes('10H')&&seen.includes('Väderilsgatan'));
+ const detail=cars[0].obj.children[1].children[1];
+ assert.ok(detail.children.some(o=>o.material?.transparent));
+ cars[0].where='Doktor Sydows Gata';draw(cars);
+ assert.ok(seen.includes('Doktor Sydows Gata'));
+ cars[0].obj.visible=false;draw(cars);
+ assert.equal(cars[4].obj.children[1].children[1],detail);
+ cam.position.x=400;draw(cars);
+ for(const {obj} of cars)for(const pivot of obj.children){
+  assert.equal(pivot.children.length,1);assert.equal(pivot.children[0].visible,true)
+ }
+});
+
+test('façade mappings match surveyed edges and the local photographs',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {fronts,photoFronts}=await import('./dist/facades.js');
+ const {Scene}=await import('./dist/three.js');
+ const scene=new Scene(),layer=photoFronts(scene,{value:0});
+ const city=JSON.parse(await readFile(new URL('./dist/city.json',import.meta.url)));
+ const sources=new Set();
+ for(const [id,j,x,z,a,b,style] of fronts){
+  const [height,,[ring]]=city.b[id];
+  assert.deepEqual(ring[j],[x,z]);
+  assert.deepEqual(ring[(j+1)%ring.length],[a,b]);
+  assert.equal(layer.index(id,j,x+.1,z,a,b,height),false);
+  assert.equal(layer.index(id,j,x,z,a,b,height),true);
+  sources.add(style.file)
+ }
+ assert.equal(sources.size,3);
+ for(const name of sources){
+  const image=await readFile(new URL('./dist/facades/'+name+'.jpg',import.meta.url));
+  assert.equal(image.readUInt16BE(),0xffd8);
+  assert.equal(image.readUInt16BE(image.length-2),0xffd9)
+ }
+ layer.update(160,205,1000);layer.update(-3000,70,100);
+ assert.equal(scene.children[0].visible,false);
+ assert.equal(scene.children[0].children.length,0)
+});
+
+test('photo projection preserves all corners and straight window rows',async()=>{
+ const {projection}=await import('./dist/facades.js');
+ const p=projection([536,194,889,347,898,702,538,692]);
+ for(const [x,y,a,b] of [[0,0,536,194],[1,0,889,347],[1,1,898,702],[0,1,538,692]]){
+  const [u,v]=p(x,y);assert.ok(Math.hypot(u-a,v-b)<1e-8)
+ }
+ const [a,b]=p(0,.5),[c,d]=p(.5,.5),[e,f]=p(1,.5);
+ assert.ok(Math.abs((c-a)*(f-b)-(d-b)*(e-a))<1e-7);
+ assert.throws(()=>projection([0,0,0,0,1,1,1,1]),/Degenerate/)
+});
+
+test('tree meshes have finite vertices, valid indices and cheaper distant shapes',async()=>{
+ const {treeGeometry}=await import('./dist/streetscape.js');
+ const detailed=treeGeometry(true),distant=treeGeometry(false);
+ for(const name of ['crown','trunk']){
+  assert.ok(detailed[name].index.count>distant[name].index.count);
+  for(const geo of [detailed[name],distant[name]]){
+   const count=geo.attributes.position.count;
+   for(const attribute of Object.values(geo.attributes)){
+    assert.equal(attribute.count,count);
+    assert.ok(attribute.array.every(Number.isFinite))
+   }
+   assert.ok(geo.index.array.every(i=>i<count))
+  }
+ }
+});
+
+test('façade search uses nearest intersections and round-trips Göteborg coordinates',async()=>{
+ const {rankWalls,geographic,local}=await import('./scripts/build-facades.mjs');
+ const square=x=>[[x,-10],[x+2,-10],[x+2,10],[x,10]];
+ const queue=rankWalls([square(6),square(12)],{p:[[0,0],[1,0]],s:[[0,'Stop']]});
+ assert.deepEqual(queue.map(w=>[w.id,w.edge,w.metres,w.stop]),[[0,3,6,'Stop']]);
+ const pos=local(57.707831,11.967783);
+ assert.ok(Math.hypot(pos[0]-47,pos[1]+204)<1);
+ assert.deepEqual(geographic(...pos),[57.707831,11.967783])
+});
+
+test('photo catalogue agrees with credits, city edges, source bytes and reviewed quadrilaterals',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {createHash}=await import('node:crypto');
+ const {checkSurvey}=await import('./scripts/build-facades.mjs');
+ const {survey,sizes}=await import('./dist/facades/catalog.js');
+ const load=path=>readFile(new URL(path,import.meta.url));
+ const city=JSON.parse(await load('./dist/city.json'));
+ const sources=JSON.parse(await load('./scripts/facade-sources.json'));
+ const credits=String(await load('./dist/facades/credits.html'));
+ assert.deepEqual(survey,JSON.parse(await load('./scripts/facade-survey.json')));
+ checkSurvey(city,survey,sources);
+ for(const [name,source] of Object.entries(sources)){
+  assert.deepEqual(sizes[name],[source.width,source.height]);
+  assert.ok(credits.includes(source.page.replaceAll('&','&amp;')));
+  assert.equal(createHash('sha256').update(await load('./dist/facades/'+name+'.jpg')).digest('hex'),source.sha256)
+ }
+ const row=survey[0],bad={...row,endpoints:row.endpoints.toReversed()};
+ assert.throws(()=>checkSurvey(city,[bad],sources),/Changed/);
+ assert.throws(()=>checkSurvey(city,[row,row],sources),/duplicate/);
+ const section=row.sections[0];
+ for(const invalid of [{end:1.1},{source:'nonexistent'},{pixels:Array(8).fill(0)},{up:0}]){
+  assert.throws(()=>checkSurvey(city,[{...row,sections:[{...section,...invalid}]}],sources))
+ }
+});
+
+test('reviewed panels face outwards for both polygon orientations on sloping terrain',async()=>{
+ const {lineFronts}=await import('./dist/line-fronts.js');
+ const {survey}=await import('./dist/facades/catalog.js');
+ const {readFile}=await import('node:fs/promises');
+ const city=JSON.parse(await readFile(new URL('./dist/city.json',import.meta.url)));
+ const signs=new Set();
+ for(const {id,edge,endpoints} of survey){
+  const [h,,[ring]]=city.b[id]??[city.outer[id-city.b.length][0],0,city.outer[id-city.b.length][1]];
+  const area=ring.reduce((sum,[x,z],i)=>{const [a,b]=ring[(i+1)%ring.length];return sum+x*b-z*a},0);
+  signs.add(Math.sign(area));
+  const [x,z,a,b]=endpoints,panels=[];
+  const layer=lineFronts(null,null,()=>({add:corners=>panels.push(corners)}),()=>h-13);
+  assert.equal(layer.index(id,edge,x+.1,z,a,b,h,ring),false);
+  assert.equal(layer.index(id,edge,x,z,a,b,h,ring),true);
+  assert.ok(panels.length);
+  for(const corners of panels)for(const p of corners){
+   const side=(a-x)*(p.z-z)-(b-z)*(p.x-x);
+   assert.ok(Number.isFinite(p.y)&&side*area<0)
+  }
+ }
+ assert.equal(signs.size,2)
+});
+
+test('architectural samples fit upper storeys and skip small walls',async()=>{
+ const {outerSection,wallLayout,repeatsFor}=await import('./dist/building-layout.js');
+ const ground=x=>x*.08,ring=[[0,0],[0,10],[10,10],[10,0]];
+ const building=outerSection([18,[ring]],ground);
+ const {rows,style}=wallLayout(building,ground);
+ assert.ok(rows>1);assert.deepEqual(wallLayout(building,ground).style,style);
+ assert.equal(repeatsFor(35,1,style),0);
+ assert.equal(repeatsFor(.5,rows,style),0);
+ assert.equal(repeatsFor(style.width*3,rows,style),3)
+});
+
+test('address lookup uses the closest wall and measures a partial frontage from the street',async()=>{
+ const {matchAddress,proposeWall}=await import('./scripts/build-facades.mjs');
+ const queue=[{id:2,edge:1,endpoints:[0,0,20,0],hits:3},{id:1,edge:0,endpoints:[0,5,20,5],hits:34}];
+ const [hit]=matchAddress(queue,4,.2);
+ assert.equal(hit.id,2);
+ assert.ok(Math.abs(hit.distance-.2)<1e-8);
+ assert.deepEqual(matchAddress(queue,60,75),[]);
+ for(const [sign,start,end] of [[-1,.1,.3],[1,.7,.9]]){
+  const ring=[[0,0],[20,0],[20,sign*10],[0,sign*10]];
+  const draft=proposeWall(hit,ring,4,'test',[],'Example');
+  assert.equal(draft.sections[0].start,start);
+  assert.equal(draft.sections[0].end,end)
+ }
+});
+
+test('rooftop detail follows the surveyed triangles without extrapolating beyond them',async()=>{
+ const {roofRise}=await import('./dist/boulevard.js');
+ const points=[[0,0,0],[4,0,4],[0,4,0]];
+ for(const face of [[0,1,2],[0,2,1]]){
+  assert.equal(roofRise([points,face],2,1),2);
+  assert.equal(roofRise([points,face],6,1),0)
+ }
+ assert.equal(roofRise(null,0,0),0)
+});
+
+test('street traffic animates limbs and wheel hubs within its instance limits',async t=>{
+ const {traffic}=await import('./dist/traffic.js');
+ const {Scene,Color}=await import('./dist/three.js');
+ const old=globalThis.document;
+ t.after(()=>{if(old===undefined)delete globalThis.document;else globalThis.document=old});
+ globalThis.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})})};
+ const scene=new Scene(),layer=traffic(scene,1,1);
+ function draw(d){
+  layer.begin();
+  for(const drive of [0,1])layer.draw({scale:1,color:new Color(0x776655)},drive,20,8,7,.35,d,25);
+  layer.end();
+  for(const part of scene.children){
+   assert.ok(part.count<=part.instanceMatrix.count);
+   assert.ok(part.instanceMatrix.array.every(Number.isFinite))
+  }
+  return scene.children.flatMap(m=>Array.from(m.instanceMatrix.array))
+ }
+ assert.notDeepEqual(draw(0),draw(1));
+ layer.begin();layer.end();assert.ok(scene.children.every(m=>!m.count))
+});
+
+test('Line 10 street sections have finite normals, clear crossings and do not alter paths',async()=>{
+ const {streetSections}=await import('./dist/line-streets.js');
+ const {readFile}=await import('node:fs/promises');
+ const city=JSON.parse(await readFile(new URL('./dist/city.json',import.meta.url)));
+ const line=city.lines.find(l=>l.n==='10'&&l.k==='tram');
+ const old=structuredClone(line);
+ const sections=streetSections(city);
+ const length=sections.reduce((s,r)=>s+r.at(-1).d-r[0].d,0);
+ assert.ok(length>9000&&length<2*line.s.at(-1)[0]);
+ for(const run of sections)for(const {x,z,X,Z,nx,nz,d} of run){
+  assert.ok(Math.abs(Math.hypot(X-x,Z-z)-8.6)<1e-6);
+  assert.ok(Math.abs(nx*nx+nz*nz-1)<1e-6);
+  assert.ok(line.s.every(([s])=>Math.abs(d-s-23)>=2.7))
+ }
+ assert.deepEqual(line,old);
+ assert.deepEqual(streetSections({lines:[{...line,n:'10H',historical:true}]}),[])
+});
+
+test('road cuts preserve footprint and interpolate offsets across terrain triangles',async()=>{
+ const {fitSurface}=await import('./dist/line-streets.js');
+ const original=[[6,0,-2495],[10,0,-2495],[10,0,-2490],[6,0,-2490]];
+ const polys=[];
+ fitSurface(original.map(([x,y,z])=>[x,y,z,x*2+z]),p=>polys.push(p));
+ assert.ok(polys.length>4);
+ let area=0;
+ for(const poly of polys){
+  for(const f of [(x,z)=>x,(x,z)=>z+2500,(x,z)=>x+z+2500]){
+   const values=poly.map(([x,,z])=>f(x,z));
+   assert.ok(Math.floor((Math.min(...values)+.0001)/8)===Math.floor((Math.max(...values)-.0001)/8))
+  }
+  for(const [i,[x,,z,v]] of poly.entries()){
+   assert.ok(Math.abs(v-2*x-z)<1e-6);
+   const [u,,w]=poly[(i+1)%poly.length];
+   area+=(x*w-z*u)/2
+  }
+ }
+ assert.ok(Math.abs(area-20)<1e-6)
+});
+
+test('groves and relocated trees stay clear of Line 10',async()=>{
+ const {groves,shifts}=await import('./dist/groves.js');
+ const {readFile}=await import('node:fs/promises');
+ const city=JSON.parse(await readFile(new URL('./dist/city.json',import.meta.url)));
+ const {p}=city.lines.find(l=>l.n==='10'&&l.k==='tram');
+ assert.equal(new Set(groves.map(pt=>pt.join())).size,groves.length);
+ const stems=groves.concat(Object.values(shifts).filter(Boolean));
+ const survey=new Set(city.trees.map(pt=>pt.join()));
+ for(const key of Object.keys(shifts))assert.ok(survey.has(key));
+ for(let i=1;i<p.length;i++){
+  const [x,z]=p[i-1],[u,v]=p[i],dx=u-x,dz=v-z;
+  for(const [a,b] of stems){
+   const t=Math.max(0,Math.min(1,((a-x)*dx+(b-z)*dz)/(dx*dx+dz*dz||1)));
+   assert.ok((x+t*dx-a)**2+(z+t*dz-b)**2>=11.8**2)
+  }
+ }
+});
+
+test('multi-storey photographic samples are separate from surveyed façades',async()=>{
+ const {streetMaterial}=await import('./dist/line-materials.js');
+ const {survey,sizes}=await import('./dist/facades/catalog.js');
+ for(const {id,edge} of survey)assert.equal(streetMaterial(id+'/'+edge,32,()=>18),undefined);
+ const sections=streetMaterial('3002/0',122,()=>17);
+ assert.equal(sections.length,3);
+ assert.equal(sections[0].start,0);
+ assert.equal(sections.at(-1).end,1);
+ for(const {source,pixels,across,up} of sections){
+  assert.ok(pixels.every((p,i)=>p>=0&&p<=sizes[source][i%2]));
+  assert.ok(across>=1&&up>=1)
+ }
+});
+
+test('fleet variants have distinct dimensions and independent articulated pivots',async()=>{
+ const {modelFor,fleetBody,bendBus}=await import('./dist/fleet.js');
+ const {Box3,Vector3}=await import('./dist/three.js');
+ for(const [k,n,kind,length] of [['bus','17','artic',18.7],['bus','60','bus',12],
+  ['ferry','285','river',31.55],['ferry','286','ferry',32.99],['ferry','287','ferry',32.99]]){
+  assert.equal(modelFor({k,n}),kind);
+  const obj=fleetBody(kind),size=new Box3().setFromObject(obj).getSize(new Vector3());
+  assert.ok(Math.abs(size.z-length)<.8,kind+' length '+size.z);
+  assert.ok(size.x>2.4&&size.y>3);
+  assert.equal(obj.children.length,kind==='artic'?2:1)
+ }
+ const obj=fleetBody('artic'),other=fleetBody('artic'),v={obj,d:34,dir:1};
+ bendBus(v,(_,d)=>({x:-d,z:0}));
+ assert.equal(obj.children[1].rotation.y,.62);
+ assert.equal(other.children[1].rotation.y,0);
+ v.report=true;v.matched=false;
+ bendBus(v,()=>assert.fail('unmatched report must not sample a route'));
+ assert.equal(obj.children[1].rotation.y,0)
+});
+
+test('Karlatornet fits the city record and the added roofs have finite geometry',async t=>{
+ const old=globalThis.document;
+ t.after(()=>{if(old===undefined)delete globalThis.document;else globalThis.document=old});
+ globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})};
+ const {towerId,towerFloor,karlatornet}=await import('./dist/karlatornet.js');
+ const {roofscape,hasRoof}=await import('./dist/roofscape.js');
+ const {Box3,Scene}=await import('./dist/three.js');
+ const {readFile}=await import('node:fs/promises');
+ const city=JSON.parse(await readFile(new URL('./dist/city.json',import.meta.url)));
+ const record=city.b[towerId],box=new Box3().setFromObject(karlatornet(record,{value:0}));
+ assert.ok(Math.abs(box.max.y-record[0])<.01);
+ assert.ok(Math.abs(box.max.y-box.min.y-246)<.1);
+ assert.ok(towerFloor(42).width<towerFloor(31).width);
+ assert.equal(towerFloor(53).twist,Math.PI/2);
+ assert.ok(hasRoof(265,10)&&!hasRoof(265,9));
+ const scene=new Scene(),update=roofscape(city,scene);
+ update(250,820,60);
+ assert.ok(scene.children.some(c=>c.visible));
+ scene.traverse(o=>{
+  if(o.geometry)assert.ok(o.geometry.attributes.position.array.every(Number.isFinite));
+  if(o.isInstancedMesh)assert.ok(o.instanceMatrix.array.every(Number.isFinite))
+ });
+ update(250,820,1500);
+ assert.ok(scene.children.every(c=>!c.visible))
+});
