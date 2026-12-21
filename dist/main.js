@@ -234,14 +234,15 @@ function camera(){
    const tram=rider.l.k==='tram',offset=tram?(seatType==='driver'?15.1:0):4;
    const forward=tram?heading:a;
    center.x-=Math.sin(forward)*offset;center.z-=Math.cos(forward)*offset;
-   if(tram)center.y=groundAt(center.x,center.z)+(seatType==='driver'?2.39:1.91)
+   if(tram)center.y=groundAt(center.x,center.z)+(seatType==='driver'?2.39:1.91);
+   if(rider.l.k==='bus')center.y=groundAt(center.x,center.z)+(seatType==='driver'?2.1:1.81)
   }
  }
  cam.position.set(center.x+d*Math.cos(p)*Math.sin(a),center.y+d*Math.sin(p),center.z+d*Math.cos(p)*Math.cos(a));
  if(seat)cam.lookAt(center.x-Math.sin(a),center.y+Math.tan(tilt)-.025,center.z-Math.cos(a));else cam.lookAt(center);
  cam.near=map?Math.max(.5,d/230):.32;cam.fov=seat?76:map?40:56;const room=cinema?(innerWidth<641?.04:document.body.classList.contains('folded')?.042:.124):0;
  cam.setViewOffset(innerWidth,innerHeight,-innerWidth*room,innerWidth<641&&rider&&!seat?innerHeight*.09:0,innerWidth,innerHeight);cam.updateProjectionMatrix();cam.updateMatrixWorld();
- scene.fog.near=map?d*.92:85;scene.fog.far=map?d*2.8:880;
+ scene.fog.near=map?d*.92:85;scene.fog.far=map?d*2.8:rider?.l.k==='ferry'?1650:880;
  $('compass').lastElementChild.style.transform='rotate('+a+'rad)';
  route.visible=layers.route&&map
 }
@@ -790,7 +791,7 @@ async function start(){
   const fleet=replay?[...vehicles,replay.car]:vehicles;
   dressTrams(fleet,cam,night,target,color,ink);dressFleet(fleet,cam,target);
   pins();
-  const track=mode==='map'||free()?focus:(replay?.car||selected).obj.position;streets(track.x,track.z,mode!=='map'||zoom<420);light.update(track.x,track.z,mode==='map'?zoom:200,dt,delta,vehicles);renderer.render(scene,cam);requestAnimationFrame(animate)
+  const track=mode==='map'||free()?focus:(replay?.car||selected).obj.position;streets(track.x,track.z,mode!=='map'||zoom<420);light.update(track.x,track.z,mode==='map'?zoom:200,dt,delta,vehicles);light.reflect(cam);renderer.render(scene,cam);requestAnimationFrame(animate)
  }
  animate(last);$('load').hidden=true
 }

@@ -707,3 +707,56 @@ test('Karlatornet fits the city record and the added roofs have finite geometry'
  update(250,820,1500);
  assert.ok(scene.children.every(c=>!c.visible))
 });
+
+test('river reflections line up at the waterline and clip submerged geometry',async()=>{
+ const {mirrorView}=await import('./dist/river.js');
+ const {PerspectiveCamera,Vector3}=await import('./dist/three.js');
+ const camera=new PerspectiveCamera(50,1.6,.32,3000),mirror=new PerspectiveCamera();
+ camera.position.set(1,9,27);camera.lookAt(0,2,0);camera.updateMatrixWorld();
+ for(const offset of [0,-120]){
+  camera.setViewOffset(1600,1000,offset,0,1600,1000);
+  assert.ok(mirrorView(camera,mirror));
+  assert.ok(Math.abs(mirror.position.y+8.02)<1e-8);
+  const surface=new Vector3(1,.49,0),a=surface.clone().project(camera),b=surface.clone().project(mirror);
+  assert.ok(Math.abs(a.x+b.x+2*camera.projectionMatrix.elements[8])<1e-8);
+  assert.ok(Math.abs(a.y-b.y)<1e-8);
+  assert.ok(new Vector3(1,-2,0).project(mirror).z< -1);
+  assert.ok(new Vector3(1,4,0).project(mirror).z> -1)
+ }
+});
+
+test('street landmarks stay local to each square and disappear at overview scale',async()=>{
+ const {Scene}=await import('./dist/three.js');
+ const {squares}=await import('./dist/squares.js');
+ const scene=new Scene(),show=squares(scene,()=>4,{value:0});
+ for(const [x,z,name,other] of [[751,980,'Götaplatsen','Järntorget'],[-833,698,'Järntorget','Götaplatsen']]){
+  show(x,z,90);
+  assert.ok(scene.getObjectByName(name).visible);
+  assert.equal(scene.getObjectByName(other).visible,false)
+ }
+ scene.traverse(o=>{
+  if(o.geometry)assert.ok(o.geometry.attributes.position.array.every(Number.isFinite))
+ });
+ show(751,980,1500);
+ assert.ok(scene.children.every(c=>!c.visible))
+});
+
+test('square photo meshes reference credited images and stay within the sampled photograph',async()=>{
+ const {Scene}=await import('./dist/three.js');
+ const {squares}=await import('./dist/squares.js');
+ const {sizes}=await import('./dist/facades/catalog.js');
+ const scene=new Scene(),used=[];
+ squares(scene,()=>4,{value:0});
+ scene.traverse(o=>{
+  if(!o.name.startsWith('relief/'))return;
+  const source=o.name.slice(7),g=o.geometry;
+  assert.ok(Object.hasOwn(sizes,source));
+  used.push(source);
+  const {uv,position,normal}=g.attributes;
+  assert.equal(uv.count,position.count);
+  assert.ok(uv.array.every(v=>Number.isFinite(v)&&v>=0&&v<=1),source);
+  assert.ok(normal.array.every(Number.isFinite));
+  assert.ok(g.index.array.every(i=>i<position.count))
+ });
+ assert.deepEqual(used.sort(),['brunnen','folkteatern','jarntorg','poseidon','varldsdelarna'])
+});

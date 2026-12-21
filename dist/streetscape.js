@@ -67,6 +67,15 @@ export function paving(data,mobile,groves=[]){
 
   stroke('tram',5.9,'#876300');stroke('tram',5.59,'#af3500');
   ctx.lineCap='butt';ctx.setLineDash([3,5]);stroke('road',.14,'#eeeeff');ctx.setLineDash([]);
+  // The north side of Järntorget has a separate bus approach alongside the rails.
+  if(Math.abs(x+846)<210&&Math.abs(z-637)<165){
+   ctx.save();ctx.lineJoin='round';ctx.beginPath();
+   for(const [u,v] of [[-897,628.9],[-881,630.3],[-831.6,638.1],[-802.3,643.8],[-795.3,644.5]])ctx.lineTo(u,v);
+   for(const [w,c] of [[4.83,'#004900'],[4.64,'#ccd5d9'],[4.31,'#ed0000']]){
+    ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke()
+   }
+   ctx.restore()
+  }
   // A crossing beyond the stopping area. Avoid duplicates on shared lines.
   const done=[];
   for(const l of data.lines)if(l.k==='tram'&&!l.historical&&l.dist){
@@ -133,6 +142,19 @@ export function paving(data,mobile,groves=[]){
    float track=(1.-smoothstep(.028,.095,abs(stroke.r-.686)))*(1.-smoothstep(.19,.62,fwidth(cobble.y)));
    road=mix(road,vec3(.236,.229,.218)*(.85+.27*block-.36*grout),track);
    road=mix(road,vec3(.79,.78,.716),stroke.b);
+   // Keep the kerb and lane stripe sharp when tracking a bus at Järntorget.
+   float laneZ=630.3+.157895*(at.x+881.)+.03664*max(0.,at.x+831.6);
+   float side=abs(at.y-laneZ);
+   float aa=clamp(fwidth(side),.012,.21);
+   if(at.x> -881. && at.x< -802.3 && side<3.12){
+    float stripe=1.-smoothstep(.043-aa,.058+aa,abs(side-2.057));
+    float wear=1.-.13*exp(-16.*pow(abs(side-.943),2.));
+    vec3 surface=mix(asphalt*wear,vec3(.6,.584,.521),stripe*(.76+grit));
+    float seam=1.-smoothstep(.036-aa,.036+aa,abs(side-2.23));
+    surface*=1.-.56*seam;
+    float fade=smoothstep(-881.,-878.,at.x)*(1.-smoothstep(-806.,-802.3,at.x));
+    road=mix(road,surface,fade*(1.-smoothstep(2.24,2.4,side)));
+   }
    float pit=(1.-smoothstep(.05,.46,stroke.g+stroke.r))*smoothstep(.01,.14,stroke.b);
    float grating=step(.49,fract(at.x*10.))*step(.49,fract(at.y*10.));
    road=mix(road,vec3(.074,.085,.081)*(.92-.51*grating+.71*smoothstep(.64,.74,stroke.b)),pit);

@@ -408,5 +408,85 @@
     "width": 1280,
     "height": 937,
     "sha256": "a0729b67d4b7d259606666601fdfd451502fbb831ba192bd8481da4e4a2771f9"
+  },
+  "poseidon": {
+    "title": "At Göteborg 2026 0147.jpg",
+    "author": "Mike Peel (www.mikepeel.net)",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:At_G%C3%B6teborg_2026_0147.jpg",
+    "width": 1920,
+    "height": 2371,
+    "sha256": "1337c742c8dcc1a847d51995b54b10d93f250cce157d7e022b1c61559dc04f1c"
+  },
+  "jarntorg": {
+    "title": "At Göteborg 2026 0857.jpg",
+    "author": "Mike Peel (www.mikepeel.net)",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:At_G%C3%B6teborg_2026_0857.jpg",
+    "width": 1920,
+    "height": 1280,
+    "sha256": "fceba59437f58c96dfe1629565efb7776c35b5633889cc05a5a16873d31e749f"
+  },
+  "lindberg": {
+    "title": "Järntorget 2-4.jpg",
+    "author": "Vogler",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:J%C3%A4rntorget_2-4.jpg",
+    "width": 960,
+    "height": 637,
+    "sha256": "ed434dbd12bc9cfd1f47e03384517a957a745ae7967f9c9b3a6d845df21ebbf5"
+  },
+  "folkteatern": {
+    "title": "Folkteatern, Folkets hus. Olof Palmes Plats 3.JPG",
+    "author": "Raphael Saulus",
+    "license": "CC0",
+    "terms": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "page": "https://commons.wikimedia.org/wiki/File:Folkteatern,_Folkets_hus._Olof_Palmes_Plats_3.JPG",
+    "width": 960,
+    "height": 1239,
+    "sha256": "27ff6bbf606576f60cbb367e85157a0e98336ae0fd13997b41677ef24e3f7bac"
+  },
+  "varldsdelarna": {
+    "title": "Goteborg fontanna Piec Kontynentow 2.jpg",
+    "author": "Andrzej Otrębski",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Goteborg_fontanna_Piec_Kontynentow_2.jpg",
+    "width": 1920,
+    "height": 1280,
+    "sha256": "979fe0f363479160b8d3a7cc92b1abda0bd2168fd92f71642976b3d828e770f6"
+  },
+  "brunnen": {
+    "title": "Švedski grad Göteborg 18. travnja 2025.jpg",
+    "author": "August Dominus",
+    "license": "CC0",
+    "terms": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "page": "https://commons.wikimedia.org/wiki/File:%C5%A0vedski_grad_G%C3%B6teborg_18._travnja_2025.jpg",
+    "width": 1920,
+    "height": 1440,
+    "sha256": "58e890bba8a195bd35ac1a346500ec45dd9a52e2edce6c324c6dd612c84c605a"
+  },
+  "jarntorget": {
+    "title": "Järntorgets spårvagnshållplats.JPG",
+    "author": "RadixPhoto",
+    "license": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:J%C3%A4rntorgets_sp%C3%A5rvagnsh%C3%A5llplats.JPG",
+    "width": 1920,
+    "height": 1280,
+    "sha256": "118d8356c6ef4ee891313c634c36888bd0b028255fd223f9e47cd1e78092f340"
+  },
+  "jarngatan": {
+    "title": "GS 314, Järntorget, 2019 (01).jpg",
+    "author": "Bahnfrend",
+    "license": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:GS_314,_J%C3%A4rntorget,_2019_(01).jpg",
+    "width": 1920,
+    "height": 1255,
+    "sha256": "a1f43a8cfb676b3b7147e2103a5b3dcb9e7729717d0ba21325b2cabe4d7c9010"
   }
 }

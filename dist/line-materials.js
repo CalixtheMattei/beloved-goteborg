@@ -1,4 +1,4 @@
-// Multi-storey samples for prominent unsurveyed walls along the 10. These are
+// Multi-storey samples for prominent unsurveyed walls along the 10 and near Järntorget. These are
 // material choices only. Never include these edges in the matched inventory.
 const brick=['geoall122',[789,68,1129,140,1190,645,818,624],11,5];
 const brown=['geoall122',[514,291,781,74,808,625,511,677],15,5];
@@ -9,6 +9,8 @@ const stone=['geoall89',[170,304,1264,381,1260,1490,167,1451],6.9,2];
 const yellow=['guld5',[657,290,911,285,911,382,656,389],8.3,1];
 const concrete=['geoall134',[672,328,969,342,969,393,672,382],15,1];
 const styles=[
+ [[10026,5],[['jarntorg',[1042,312,1230,266,1230,394,1042,428],25,4]]],
+ [[10026,4],[glass]],[[9918,0],[steel]],[[10024,3],[glass]],[[10024,4],[steel]],
  [[3002,0],[steel,glass,steel]],[[3228,2],[flats,glass]],[[3779,2],[glass,steel]],
  [[346,0],[steel,glass,steel]],[[686,15],[brown,stone]],
  [[970,18],[brown,brick,brown]],[[1017,14],[brick,brown,brick,brown]],

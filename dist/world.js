@@ -1,3 +1,5 @@
+import {squares} from './squares.js';
+import {riverView} from './river.js';
 import {roofscape,theatreId,theatreEave} from './roofscape.js';
 import {karlatornet,towerId} from './karlatornet.js';
 import {lineStreets} from './line-streets.js';
@@ -157,6 +159,22 @@ function streetscape(scene,data){
    color:new T.Color(pick(drive?['#a32925','#e1e4e6','#67777c','#222c36','#3f5678','#f1ebe2']:['#243a50','#602c29','#8a603e','#232730','#bf8235','#34635f','#2b4662','#675263','#273744']))})
   }
  }
+ // Extra walkers stay on the pedestrian edges of the four filmed squares.
+ const walking=[
+  [[718,993],[735,1015],[762,1020]],[[716,986],[740,968],[751,961]],
+  [[735,988],[740,996],[757,1008],[763,1014]],[[747,964],[764,984],[775,996]],
+  [[-866,692],[-847,689],[-821,684]], [[-857,713],[-824,706],[-812,703]],
+  [[-824,681],[-820,696],[-816,708]], [[-884,645],[-847,651],[-812,656]],
+  [[34,-107],[51,-51]],[[66,-102],[78,-59]],
+  [[285,402],[312,436],[335,466]],[[317,398],[353,444],[378,477]]
+ ];
+ for(const [j,p] of walking.entries()){
+  const ds=[0];
+  for(let i=1;i<p.length;i++)ds.push(ds.at(-1)+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));
+  for(let i=0;i<6;i++)walkers.push({p,ds,len:ds.at(-1),d:ds.at(-1)*(i+.41)/6,
+   dir:i%2?1:-1,speed:1.04+(i*7+j)%5*.108,side:i%3*.39,scale:.91+.034*(i%5),lift:j<7?.14:.042,
+   color:new T.Color([0x394857,0x9c5e33,0x606852,0x862d33,0x34394d,0xc0ad8e][(i+j)%6])})
+ }
  const actorsLayer=traffic(scene,drivers.length,walkers.length);
  return function(cx,cz,range,delta,vehicles){
   // Yield to the length of an approaching tram, including in the cab
@@ -187,7 +205,7 @@ function streetscape(scene,data){
       a.pace=Math.min(a.pace,clip(gap*.6,0,a.speed))
      }
     }
-    actorsLayer.draw(a,drive,x,h,z,theta,d,Math.hypot(x-cx,z-cz))
+    actorsLayer.draw(a,drive,x,h+(a.lift||0),z,theta,d,Math.hypot(x-cx,z-cz))
    }
   }
   actorsLayer.end()
@@ -207,7 +225,7 @@ function furniture(data,scene){
  }
  const aura=document.createElement('canvas');aura.width=aura.height=64;
  const ac=aura.getContext('2d'),grad=ac.createRadialGradient(32,32,0,32,32,32);grad.addColorStop(0,'#fff');grad.addColorStop(.14,'#fff');grad.addColorStop(.28,'#ffffff62');grad.addColorStop(.58,'#ffffff18');grad.addColorStop(1,'#ffffff00');ac.fillStyle=grad;ac.fillRect(0,0,64,64);
- const points=[],glowMat=new T.PointsMaterial({color:0xffca79,size:2.1,map:new T.CanvasTexture(aura),transparent:true,opacity:.94,depthWrite:false,blending:T.AdditiveBlending});
+ const points=[],glowMat=new T.PointsMaterial({color:0xffce88,size:3.3,map:new T.CanvasTexture(aura),transparent:true,opacity:.94,depthWrite:false,blending:T.AdditiveBlending});
  let surveySeed;
  for(const b of batches.values()){
   if(b.size===144)surveySeed??=seed;
@@ -243,6 +261,25 @@ function furniture(data,scene){
    group.add(lamps,heads)
   }
   scene.add(group);clusters.push([b.x,b.z,group,tops,trunks,b.size])
+ }
+ // Small groups framing the museum terraces, the west façade and the
+ // tram platforms. Reuse the same leaf and trunk geometry as the street layer.
+ for(const [x,z,yaw,locations] of [
+  [751,980,.657,[[22,26],[24,32],[22,42],[25,48],[20,57],[-22,27],[-25,34],[-24,41],[-22,46],[-20,53],[-24,58]]],
+  [-833,698,.185,[[-24,12],[-24,4],[-24,-4],[-24,-12],[-12,-18],[-18,-18],[21,9],[22,0],[22,-11],[-49,-10],[-41,-9],[-37,-31],[-49,-28],[-51,-44],[-52,-51]]]
+ ]){
+  const group=new T.Group(),n=locations.length;
+  const tops=new T.InstancedMesh(far.crown,leaves,n),trunks=new T.InstancedMesh(far.trunk,wood,n);
+  locations.forEach(([u,v],i)=>{
+   const X=x+Math.cos(yaw)*u+Math.sin(yaw)*v,Z=z-Math.sin(yaw)*u+Math.cos(yaw)*v;
+   const r=2.64+.91*Math.sin(10*i+1),y=groundAt(X,Z);
+   temp.position.set(X,y-.14,Z);temp.rotation.set(0,i*2.39,0);temp.scale.set(1,1.15,1);
+   temp.updateMatrix();trunks.setMatrixAt(i,temp.matrix);
+   temp.position.y=y+3.38+r;temp.scale.set(r*1.14,r*1.17,r);temp.updateMatrix();
+   tops.setMatrixAt(i,temp.matrix);tops.setColorAt(i,new T.Color(tint[i%tint.length]))
+  });
+  trunks.castShadow=tops.castShadow=tops.receiveShadow=true;
+  group.add(tops,trunks);scene.add(group);clusters.push([x,z,group,tops,trunks,144])
  }
  if(surveySeed!==undefined)seed=surveySeed;
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(points,3));let glow=new T.Points(geo,glowMat);scene.add(glow);
@@ -292,25 +329,8 @@ function shoreAndLights(data,scene){
   for(let [a,b,c] of tris)indices.push(first+a,first+c,first+b)
  }
  const mat=new T.MeshBasicMaterial({side:T.DoubleSide,color:'#376c7a'});
- mat.onBeforeCompile=s=>{
-  s.uniforms.clock=elapsed;s.uniforms.night=dark;
-  s.vertexShader='varying vec3 w;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nw=position;');
-  s.fragmentShader=`varying vec3 w;uniform float clock;uniform float night;
-  float hash(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
-  float waves(vec2 p){vec2 b=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(b),hash(b+vec2(1.,0.)),f.x),mix(hash(b+vec2(0.,1.)),hash(b+vec2(1.)),f.x),f.y);}
-  `+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-  vec3 ray=normalize(cameraPosition-w);
-  vec2 p=w.xz*vec2(.48,1.9);float time=clock*.34;
-  float broad=waves(w.xz*.052+.018*clock);
-  float phase=waves(p+vec2(time,broad*3.))+waves(p*1.94-vec2(time,time*.61))*.52;
-  float f=pow(1.-ray.y,3.);
-  vec3 tint=mix(vec3(.032,.119,.132),vec3(.38,.56,.67),f);
-  diffuseColor.rgb=tint*(.61+.26*phase+.33*broad)+vec3(.22,.26,.27)*smoothstep(1.12,1.48,phase)*max(0.,1.-length(fwidth(p))*.15);
-  diffuseColor.rgb*=mix(vec3(1.),vec3(.09,.14,.24),night);
-  `)
- };
- mesh(positions,indices,null,null,mat,scene,false);
- return mask
+ const water=mesh(positions,indices,null,null,mat,scene,false);
+ return {mask,water}
 }
 function skyline(scene){
  const sky=new T.Mesh(new T.SphereGeometry(5100,28,18),new T.ShaderMaterial({
@@ -318,7 +338,7 @@ function skyline(scene){
   vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:`varying vec3 dir;uniform float night;void main(){
    vec3 d=normalize(dir);float t=smoothstep(-.05,.74,d.y);
-   vec3 day=mix(vec3(.86,.91,.96),vec3(.078,.244,.49),pow(t,.54));
+   float dusk=0.;vec3 day=mix(vec3(.86,.91,.96),vec3(.078,.244,.49),pow(t,.54));
    if(d.y>.025){
     vec2 uv=d.xz/(d.y+.21)*2.34;
     float cloud=0.,amp=.54;
@@ -330,10 +350,13 @@ function skyline(scene){
      uv=mat2(1.59,1.27,-1.27,1.59)*uv+7.13;amp*=.55;
     }
     vec3 vapour=mix(vec3(.52,.61,.72),vec3(1.,.993,.969),smoothstep(.48,.73,cloud));
-    day=mix(day,vapour,smoothstep(.492,.742,cloud)*smoothstep(.025,.146,d.y));
+    dusk=smoothstep(.47,.81,cloud);day=mix(day,vapour,smoothstep(.492,.742,cloud)*smoothstep(.025,.146,d.y));
    }
    float sun=max(0.,dot(d,normalize(vec3(-.58,.61,.368))));day+=vec3(.55,.41,.26)*pow(sun,24.);
-   gl_FragColor=vec4(mix(day,mix(vec3(.014,.028,.074),vec3(.002,.005,.021),t),night),1.);
+   vec3 blueHour=mix(vec3(.061,.093,.173),vec3(.003,.009,.038),pow(t,.47));
+   blueHour+=vec3(.09,.048,.036)*exp(-9.*abs(d.y))*(.2+.8*dusk);
+   blueHour+=vec3(.026,.023,.042)*dusk;
+   gl_FragColor=vec4(mix(day,blueHour,night),1.);
    #include <colorspace_fragment>
   }`
  }));sky.renderOrder=-10;scene.add(sky);return sky
@@ -363,7 +386,7 @@ export async function world(data,scene,renderer,dem){
  const trees=data.trees.map(pt=>Object.hasOwn(shifts,pt.join())?shifts[pt.join()]:pt).filter(Boolean);
  const streets={...data,trees};
  const pavingLayer=paving(streets,mobile,groves),curbs=lineStreets(scene,data,groundAt,pavingLayer.grain);
- const tiles=[],grounds=[],mask=shoreAndLights(data,scene),sky=skyline(scene);crossing(scene);
+ const tiles=[],grounds=[],{mask,water}=shoreAndLights(data,scene),sky=skyline(scene);crossing(scene);
  for(let i=0;i<6;i++)for(let j=0;j<5;j++){
   const x=i*1000-3200,z=j*1000-2500;
   let source='aerial/'+i+'-'+j+'.jpg';
@@ -420,6 +443,7 @@ export async function world(data,scene,renderer,dem){
  for(const record of data.outer)data.b.push(outerSection(record,groundAt));
  const updateFronts=buildBuildings(data,scene,tiles,region);
  const roofs=roofscape(data,scene),enrich=boulevard(data,scene,groundAt,dark,survey);
+ const plazas=squares(scene,groundAt,elapsed);
  const vegetation=furniture(data,scene),motion=streetscape(scene,data);
  const closeTiles=['0-1','0-2','1-1','1-2','2-0','2-1','3-0','3-1','3-2','4-0','4-1'].map(id=>{
   const [i,j]=id.split('-').map(Number),x=-712+256*i,z=-344+256*j;
@@ -466,7 +490,7 @@ export async function world(data,scene,renderer,dem){
    if(r<Math.max(2200,d*3.1)&&!t.state)request(t).catch(()=>{});
    t.surface.visible=t.state===2&&r<Math.max(1700,d*3.1)
   }
-  updateFronts(x,z,d);roofs(x,z,d);enrich(x,z,d);curbs(x,z,d);pavingLayer.update(x,z,d);motion(x,z,d,delta,vehicles);localDetail(x,z,d);
+  plazas(x,z,d);updateFronts(x,z,d);roofs(x,z,d);enrich(x,z,d);curbs(x,z,d);pavingLayer.update(x,z,d);motion(x,z,d,delta,vehicles);localDetail(x,z,d);
   sky.position.set(x,0,z);elapsed.value+=dt;vegetation(x,z,Math.max(740,d*1.15+360),d);
   const extent=d<420?118:640;
   if(extent!==shadowSize||Math.hypot(x-sx,z-sz)>extent*.24){
@@ -480,6 +504,7 @@ export async function world(data,scene,renderer,dem){
  function toggle(night){
   hemi.intensity=night?.91:1.67;hemi.color.set(night?0x759ceb:0xe9f3ff);hemi.groundColor.set(night?0x59689e:0xb6aca3);sun.intensity=night?.6:2.82;sun.color.set(night?0x9caaff:0xffedcf);dark.value=+night;renderer.shadowMap.needsUpdate=true;
  }
+ toggle.reflect=riverView(water,scene,renderer,elapsed,dark);
  toggle.update=update;
  return toggle
 }
