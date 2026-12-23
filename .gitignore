@@ -29,3 +29,7 @@ coverage/
 *.swp
 .cache/
 tmp/
+
+# Local reference material, generated reports and capture sessions
+/work/
+/outputs/
