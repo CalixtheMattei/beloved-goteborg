@@ -56,4 +56,16 @@ Göteborgs Stad’s elevation measurements, roof outlines and aerial imagery giv
 
 Jussi Saurio’s [Helsinki transit in 3D](https://github.com/jussisaurio/hsl-3d) inspired this independent project. Thanks to Göteborgs Stad, OpenStreetMap contributors, Västtrafik via Trafiklab and the Wikimedia Commons photographers.
 
-The original project code has no general reuse licence. You can [view and fork it on GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository). The [city database](dist/city.json) is available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). [Photographs](https://goteborg.calixthemattei.com/facades/credits.html), [Three.js](dist/three-LICENSE.txt) and [DM Sans](dist/dm-LICENSE.txt) have their own terms. See [city sources and credits](docs/city.md) for details.
+**Original code** · [MIT](LICENSE). You can use, modify and distribute the code, including in commercial projects. Keep the copyright and permission notice with copies or substantial portions.
+
+**Data and assets** · The MIT licence covers the original code only. Check the terms for each asset you reuse.
+
+| Material | Licence or source |
+| --- | --- |
+| [Combined city database](dist/city.json) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| [Göteborgs Stad aerial imagery](https://catalog.goteborg.se/store/6/resource/2689) | CC0 |
+| Routes, stops and platform data | [Sources and coverage](ROUTES.md) |
+| Photographs and textures | [Credits, adaptations and individual licences](https://goteborg.calixthemattei.com/facades/credits.html) |
+| Bundled library and font | [Three.js](dist/three-LICENSE.txt) · [DM Sans](dist/dm-LICENSE.txt) |
+
+See [city sources and credits](docs/city.md) for the modelling details and the images used above.
