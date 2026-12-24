@@ -1,14 +1,12 @@
 # Beloved Göteborg
 
-Ride Göteborg’s trams, buses and ferries through a 3D city in your browser.
+Explore Göteborg’s public transport network on an interactive 3D map. Pick a tram, bus or ferry and follow it from above, take a window seat or get off and explore on foot.
 
 **[Explore the map](https://goteborg.calixthemattei.com/)**  ·  [Run locally](#run-locally)  ·  [Fork on GitHub](https://github.com/CalixtheMattei/beloved-goteborg/fork)  ·  [Contribute](CONTRIBUTING.md)
 
 [![Three views from the simulation. A blue line 10 tram bound for Doktor Sydows Gata, Poseidon at Götaplatsen and a ferry crossing the river at night.](docs/images/goteborg.jpg)](https://goteborg.calixthemattei.com/?line=10&from=Brunnsparken&source=simulation&view=cinema)
 
 *Frames from the simulation · [Map data](docs/city.md) · [Photo credits](https://goteborg.calixthemattei.com/facades/credits.html)*
-
-I started with line 10 because I used to take it. I thought I’d spend my time checking whether the tram followed the tracks. What surprised me was how much I enjoyed staying on for the ride.
 
 ## Pick a ride
 
@@ -51,6 +49,10 @@ Göteborgs Stad’s elevation measurements, roof outlines and aerial imagery giv
 | Karlatornet, Poseidon and reflections on the river | [Tower](dist/karlatornet.js) · [Squares](dist/squares.js) · [Water](dist/river.js) |
 | Adding a photo to a specific building | [Find a wall and align a photograph](docs/facades.md) |
 | Connecting your own Västtrafik account | [Optional operator setup and data limits](docs/operator.md) |
+
+## Why line 10?
+
+I used to take the 10 in Göteborg. While testing the passenger view near Valand, I caught myself watching the familiar buildings go by. For a moment, it felt like I was back on the tram.
 
 ## Credits and reuse
 
