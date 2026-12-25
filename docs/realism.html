@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beloved Göteborg · Buildings and streets</title>
+<style>
+*{box-sizing:border-box}
+body{--ink:#112c3c;--blue:#065884;--muted:#415d6a;margin:0;color:var(--ink);background:#fafaf7;font:17px/1.57 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main,header>div,nav{max-width:1060px;margin:auto;padding:0 32px}
+header{background:#102e41;color:#fff;padding:44px 0 34px}
+.num{color:#006958;text-transform:uppercase;letter-spacing:.13em;font-weight:720;font-size:12px}
+header .num{color:#a7e4c2}
+h1,h2{letter-spacing:-.04em;line-height:1.07;text-wrap:balance}
+h1{font-size:clamp(35px,6vw,67px);margin:16px 0}
+header p{max-width:785px;font-size:19px;color:#d4e5ee;margin:0}
+header strong{color:white}
+nav,.tabs{display:flex;flex-wrap:wrap;gap:8px 18px}
+nav{padding-top:18px;padding-bottom:18px;font-size:15px}
+a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:3px}
+section{border-top:1px solid #cbd6d8;padding:32px 0}
+h2{font-size:clamp(28px,4vw,39px);margin:11px 0 20px}
+p,ol,ul{max-width:82ch}
+li+li{margin-top:13px}
+blockquote{margin:0 0 22px;padding:2px 24px 2px 26px;background:#edf3ee;border-left:4px solid #198471}
+blockquote p{max-width:86ch}
+button{line-height:1.2;font-family:inherit;font-weight:600;font-size:14px;cursor:pointer;background:transparent;color:var(--ink);padding:11px 16px;border:1px solid #99aeaf;border-radius:6px}
+button:hover{border-color:var(--blue)}
+#copy,button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+#feedback{font-size:15px}
+code{font: .87em ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+pre{padding:16px 20px;overflow:auto;background:#132f43;color:#f5fbff;border-radius:6px}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;font-size:16px;width:100%;margin-bottom:10px}
+th,td{text-align:left;vertical-align:top;padding:12px 14px;border-bottom:1px solid #cbd6d8}
+th{background:#e8eeed}
+td:first-child{width:26%}
+#s4 td:nth-child(2){min-width:120px}
+figure{margin:16px 0}
+.tabs{gap:7px}
+.pair{display:flex;gap:10px}
+.pair div{position:relative;flex:1;min-width:0}
+.pair img{display:block;width:100%}
+.pair b{position:absolute;top:8px;left:8px;background:#102e41ed;color:#fff;padding:4px 11px;font-size:13px;border-radius:4px}
+figcaption{padding:12px 0 0;color:var(--muted);max-width:84ch}
+#examples[data-display=before] .pair div:last-child,#examples[data-display=after] .pair div:first-child{display:none}
+#s6 ul{list-style:none;padding-left:0}
+#s6 li{position:relative;padding-left:31px}
+input{width:18px;height:18px;position:absolute;top:2px;left:0;accent-color:#006958}
+@media(max-width:700px){body{font-size:16px}
+main,header>div,nav{padding-left:17px;padding-right:17px}
+.pair{flex-direction:column}
+td,th{padding:9px 5px}
+table{font-size:14px}
+#s4 td:nth-child(2){min-width:69px}
+blockquote{padding-left:14px;padding-right:10px}
+ol,ul{padding-left:21px}}
+@media print{body{font-size:11pt}
+nav,button{display:none}
+figure[hidden]{display:block}
+.pair div{display:block!important}
+tr,li,figure,h2{break-inside:avoid}
+h2{break-after:avoid}
+header,header p,header strong,header .num,pre{color:black;background:white}}
+</style>
+<header><div><div class="num">Beloved Göteborg &nbsp; / &nbsp; Field guide</div>
+<h1>Buildings and streets</h1><p><strong>Start at the window seat.</strong> A rider should recognise a familiar stretch of Göteborg before the next stop appears on screen. Judge the work by what a person can see on the approach, through the turn and as the street falls behind.</p>
+</div>
+</header>
+<nav><a href="#s0">Brief</a><a href="#s1">Places</a><a href="#s2">Street detail</a><a href="#s3">Photography</a><a href="#s4">Valand</a><a href="#s5">Code</a><a href="#s6">Review</a><a href="#examples">Comparisons</a>
+</nav><main>
+<section id="s0"><div class="num">01 / Brief</div>
+<h2>Assignment to paste into a new session</h2><blockquote>
+<p>Improve one continuous stretch of Beloved Göteborg. Use the location I specify, or start on tram 10 from 4,360 to 4,560 metres through the turn at Valand. Follow <code>docs/realism.md</code>. Use the existing Three.js project. Work locally and carry the task through implementation, testing and before-and-after comparisons.</p>
+<p>Ride it first in simulation. Capture the ordinary passenger or side view and the exterior view. Find the two or three things that most weaken the illusion. Compare with Helsinki at the same camera height. Verify the place against Göteborg’s municipal data and recent street photographs. Use credited, reusable photos only after confirming the exact façade. Fix the most visible problem first, then its immediate surroundings. Keep what already works.</p>
+<p>Check the result in motion, in reverse, by day and at night. Try a second route through the area when possible. Show me matched before-and-after views and a short moving comparison. Explain what you verified, what you approximated, what the change cost and what you deliberately left alone. Stop when the stretch holds together at normal riding speed. Leave publishing and deployment for a separate request.</p>
+</blockquote>
+<button id="copy">Copy assignment</button> <span id="feedback" aria-live="polite"></span>
+</section><section id="s1"><div class="num">02 / Places</div>
+<h2>Choose a place</h2><p>Use <a href="https://jussisaurio.github.io/hsl-3d/">Helsinki in 3D</a> to compare the apparent scale of buildings, detail at eye level, uninterrupted movement and the transition between near and distant scenery. Use Göteborg references for the actual design. Compare like-for-like camera heights and speeds. If you have only seen a film, say so.</p>
+<p>Start with a short stretch where an improvement benefits several journeys. Prioritise a long view of an unconvincing corner over a tiny roof fitting visible for one frame. A good test is to hide the controls, pause at three points and ask what identifies this particular street.</p>
+<div class="wrap"><p>For local rides, run <code>node server.mjs</code> from the repository root with Node.js 22 or newer.</p>
+<table>
+<thead>
+<tr>
+<th>Starting ride</th>
+<th>What to inspect</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="http://127.0.0.1:8787/?line=10&from=Brunnsparken&source=simulation&view=cinema">10 · Brunnsparken to Valand</a></td>
+<td>Watch how the canal edge, bridge railings, Stora Teatern, shopfronts and rooflines meet as the camera rises.</td>
+</tr>
+<tr>
+<td><a href="http://127.0.0.1:8787/?line=61&metres=1930&source=simulation&view=cinema">61 · Järntorget</a></td>
+<td>Look past the bus to the fountain, red-brick corner, shelter, paving and places people wait.</td>
+</tr>
+<tr>
+<td><a href="http://127.0.0.1:8787/?line=18&metres=4080&source=simulation&view=cinema">18 · Götaplatsen</a></td>
+<td>Check Poseidon against the museum steps, then turn around and follow the long sightline down Avenyn.</td>
+</tr>
+<tr>
+<td><a href="http://127.0.0.1:8787/?line=286&metres=475&source=simulation&view=cinema">286 · Göta älv</a></td>
+<td>Check the shoreline, quay height, lit windows and Karlatornet’s silhouette. Protect the night reflections and wake.</td>
+</tr>
+</tbody></table></div>
+<p>Line 10 is a useful reference ride. Design improvements for the whole network. Use shared geometry and materials where they describe the same place. Keep landmark details local. A bus passenger and a tram passenger looking at the same corner should see the same building.</p>
+</section>
+<section id="s2"><div class="num">03 / Street detail</div>
+<h2>Work from the street outwards</h2><ol>
+<li><strong>Find the error before adding detail.</strong> Match a reference photograph to the street by the junction, roof outline, neighbouring doors and direction of view. Check its date. If the tram appears to climb the pavement, inspect the kerb mesh, terrain and camera first. Preserve the route.</li>
+<li><strong>Get the shape right.</strong> Check footprint, height, floor count, corner angle, roof pitch and the gap to the next building. A cornice, recessed entrance or projecting balcony needs depth when it moves against the background. Flat brickwork and window ornament can usually live in a texture.</li>
+<li><strong>Make the ground floor work at walking speed.</strong> Align entrances with the pavement and upper window bays. Give glass a reveal, a darker interior and a restrained reflection. Vary shop widths, thresholds and awning depths using evidence. Avoid repeating a photographed business, pedestrian or parked car down the block.</li>
+<li><strong>Join the street together.</strong> Follow the grade with paving and kerbs. Taper kerbs into crossings. Check drains, cycle lanes, platform edges, rails, poles and wires from both directions. Look for floating furniture, markings through junctions and shimmering overlaps. Place benches, passengers and pedestrians where they have a reason to be.</li>
+<li><strong>Leave space to see.</strong> Vary tree crown height, density and spacing. Keep trunks out of tracks, doorways and footpaths. Preserve important views through the canopy. Check that the ordinary camera can pass a pole or shelter without spending the shot inside it.</li>
+<li><strong>Return after dark.</strong> Keep masonry darker than lit interiors. Vary which windows are on. Check for daylight baked into photographs, glowing roofs and reflections without a plausible source. Revisit in daylight so shadows cannot conceal a poor join.</li>
+</ol>
+</section>
+<section id="examples"><div class="num">From the project archive</div>
+<h2>Three changes worth studying</h2><p>These earlier comparisons show the local simulation. The current map may differ. See <a href="https://github.com/CalixtheMattei/beloved-goteborg/blob/main/docs/city.md">city and map sources</a> and <a href="https://goteborg.calixthemattei.com/facades/credits.html">photo credits and adaptations</a>.</p><div class="tabs">
+<button data-idx="0" aria-pressed="true">Vasagatan 46</button>
+<button data-idx="1" aria-pressed="false">Vasagatan rooftops</button>
+<button data-idx="2" aria-pressed="false">Chalmers</button></div>
+<figure><div class="pair"><div><img alt="Vasagatan 46 before" src="images/realism/vasagatan-46-before.webp"><b>Before</b></div><div><img alt="Vasagatan 46 after" src="images/realism/vasagatan-46-after.webp"><b>After</b></div></div>
+<figcaption>Follow the doorway to the pavement. The entrance comes from a photograph of number 46. The signs and shop interiors are illustrative.</figcaption>
+</figure>
+<figure hidden><div class="pair"><div><img alt="Vasagatan rooftops before" src="images/realism/vasagatan-roofs-before.webp"><b>Before</b></div><div><img alt="Vasagatan rooftops after" src="images/realism/vasagatan-roofs-after.webp"><b>After</b></div></div>
+<figcaption>Look above the cornice. The roof pitch, dormers and chimneys change the silhouette even when the windows are too small to read.</figcaption>
+</figure>
+<figure hidden><div class="pair"><div><img alt="Chalmers before" src="images/realism/chalmers-before.webp"><b>Before</b></div><div><img alt="Chalmers after" src="images/realism/chalmers-after.webp"><b>After</b></div></div>
+<figcaption>Follow the kerb into the crossing, then look through the trees. The space left open for the tram matters as much as the foliage.</figcaption>
+</figure><div class="tabs" id="switch">
+<button aria-pressed="true" data-mode="both">Side by side</button>
+<button aria-pressed="false" data-mode="before">Before</button>
+<button aria-pressed="false" data-mode="after">After</button></div>
+</section><section id="s3"><div class="num">04 / Photography</div>
+<h2>Use photographs carefully</h2><p>Search by the Swedish street name, house number and nearest junction. Check Wikimedia Commons and the city’s historical collections for alternate views. Compare the photograph with current aerial imagery and a second angle before committing to a corner or roof shape. Record the source URL and date even for reference-only images.</p>
+<p>Start with the <a href="https://github.com/CalixtheMattei/beloved-goteborg/blob/main/docs/city.md">city data guide</a>. Göteborgs Stad’s aerial imagery, heights and roof contours give the base shape. OpenStreetMap contributes street and building information. The scene is an independent reconstruction. A newer photograph can reveal a completed building missing from older survey data, as happened with Karlatornet. Record the discrepancy and isolate the correction.</p>
+<ul>
+<li><strong>Matched photograph</strong> means the subject, address and side of the building have been checked. The photographer’s coordinates alone are insufficient. Check the original file page for the author, licence and permitted adaptations before including an image.</li>
+<li><strong>Illustrative material</strong> means shared architectural details, repeated samples or generated surfaces. Use it where a reliable match is unavailable. Keep its status clear. Compare the normal view with <code>&amp;facades=matched</code> to see which shared samples disappear.</li>
+<li><strong>Project a clean section.</strong> Choose four corners clockwise from the top left. Rectify the perspective and align the crop to real bays, storeys and wall endpoints. Split at corners. Check from an oblique angle. Keep generated walls visible while images load.</li>
+<li><strong>Leave a record.</strong> Add the image and source metadata, dimensions and digest to the existing pipeline. Put placement in <code>scripts/facade-survey.json</code> and source details in <code>scripts/facade-sources.json</code>. Regenerate the catalogue and credits. Follow the <a href="https://github.com/CalixtheMattei/beloved-goteborg/blob/main/docs/facades.md">façade guide</a> and <a href="https://goteborg.calixthemattei.com/facades/credits.html">photo credits</a>. The project’s MIT licence covers original code only.</li>
+</ul>
+</section>
+<section id="s4"><div class="num">05 / Valand</div>
+<h2>First assignment · the last block before Valand</h2><p><strong>Inspect the transition from the long frontage on Avenyn to the turn at Valand.</strong> Begin with <a href="http://127.0.0.1:8787/?line=10&metres=4360&source=simulation&view=side">the side window at 4,360 m</a> and <a href="http://127.0.0.1:8787/?line=10&metres=4560&dir=-1&source=simulation&view=cinema">the opposite direction at 4,560 m</a>. Turn to face the wall if necessary.</p>
+<p>At revision <a href="https://github.com/CalixtheMattei/beloved-goteborg/commit/2c6eedf97b11a54e8897824778ebbcd1d72c594f">2c6eedf</a>, the survey flagged these candidates. Confirm them visually before choosing one.</p>
+<div class="wrap"><table>
+<thead>
+<tr>
+<th>Building / edge</th>
+<th>Line 10 distance</th>
+<th>Why inspect it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>346 / 0</td>
+<td>4,416 m</td>
+<td>Six tram lines see this edge in the plan-view scan. It already has steel and glass samples and modelled shops. Check the repeated bays and how the shopfronts meet the corner.</td>
+</tr>
+<tr>
+<td>686 / 15</td>
+<td>4,524 m</td>
+<td>The next frontage is close to the track. Check whether the material change and pavement make sense through the turn.</td>
+</tr>
+<tr>
+<td>10544 / 5</td>
+<td>3,720 m</td>
+<td>Alternative near Brunnsparken. Twelve tram routes appear in the scan. Use it if Valand already looks convincing or no better evidence is available.</td>
+</tr>
+</tbody></table></div>
+<p>The network scan casts horizontal rays and ignores height, trees and terrain. Its ranking is a shortlist. A ray hit cannot tell you whether the rider can see a wall. Use the individual line’s queue for distances. The combined queue keeps the strongest observation, which can belong to a different route.</p>
+<p><strong>A successful result</strong> lets a rider see a coherent run of doors, windows and paving as the angle changes. A full-block photo that stretches across an entrance or duplicates a shop fails this test. If the current wall is convincing, document that observation and move on.</p>
+</section>
+<section id="s5"><div class="num">06 / Code</div>
+<h2>Implementation notes</h2><p>From the repository root, use Node.js 22+ and a WebGL 2 browser. Start the server in one terminal. The local ride links above use simulation and require no credentials.</p>
+<pre><code class="language-sh">node server.mjs
+</code></pre>
+<p>In a second terminal, refresh the visibility reports when choosing work. These commands also regenerate tracked façade outputs. Inspect the diff. The optional discovery command searches Wikimedia Commons and requires network access.</p>
+<pre><code class="language-sh">node scripts/build-facades.mjs --line=all
+node scripts/build-facades.mjs --line=10
+# Optional candidate search
+node scripts/build-facades.mjs --line=10 --discover --limit=24
+</code></pre>
+<p>Read <code>outputs/tram-network/queue.json</code> and <code>outputs/line10/queue.json</code>. Automate visibility ranking, candidate discovery, geometry checks and credits. Review the actual building match and final appearance by eye.</p>
+<div class="wrap"><table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Start in the tracked source under <code>dist/</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Wall shape and materials</td>
+<td><code>building-layout.js</code>, <code>facades.js</code>, <code>line-materials.js</code>, <code>photo-bays.js</code></td>
+</tr>
+<tr>
+<td>Shops, roofs and local landmarks</td>
+<td><code>line-fronts.js</code>, <code>roofscape.js</code>, <code>boulevard.js</code>, <code>kungsportsplatsen.js</code>, <code>karlatornet.js</code></td>
+</tr>
+<tr>
+<td>Roads, trees and street activity</td>
+<td><code>line-streets.js</code>, <code>street.js</code>, <code>streetscape.js</code>, <code>traffic.js</code>, <code>world.js</code></td>
+</tr>
+<tr>
+<td>Squares and waterfront</td>
+<td><code>squares.js</code>, <code>plaza-details.js</code>, <code>river.js</code></td>
+</tr>
+</tbody></table></div>
+<p>Read <a href="https://github.com/CalixtheMattei/beloved-goteborg/blob/main/ROUTES.md">ROUTES.md</a> before any transit geometry work. Keep historical 10H separate from present-day 10. Label operator estimates accurately. Rebuild groves with <code>node scripts/build-groves.mjs</code> when tree, building or route data changes. Keep private references, credentials, the local setup form and unreviewed captures out of public releases.</p>
+</section>
+<section id="s6"><div class="num">07 / Review</div>
+<h2>Evidence to return</h2><ul>
+<li><input disabled="" type="checkbox"> <strong>Matched views.</strong> Give three before-and-after pairs covering the approach, closest view and departure. Include a passenger view. Match route, direction, distance, field of view, viewport, lighting and camera phase. Record the settings. A ride link alone does not freeze a moving camera.</li>
+<li><input disabled="" type="checkbox"> <strong>Motion.</strong> Show a short uninterrupted pass at normal speed. Check both directions for texture popping, clipping, floating objects and repeated details. Use the actual public camera modes. Label any separately directed film shot.</li>
+<li><input disabled="" type="checkbox"> <strong>Performance.</strong> Compare the same warmed-up ride on the same device, browser and viewport. Record frame timing and added download size. Check a narrow screen. If movement gets visibly worse, reduce distant detail, share geometry or load nearby textures on demand.</li>
+<li><input disabled="" type="checkbox"> <strong>Correctness.</strong> Run <code>node --test test.mjs</code> and <code>git diff --check</code>. Check the browser console, missing assets and photo credits. Inspect an adjacent unedited block and another route using the same materials.</li>
+<li><input disabled="" type="checkbox"> <strong>Decision.</strong> State what a rider can now see, what remains approximate and whether another pass would make a visible difference. Stop when the next improvement is visible only in an enlarged still. Report local, GitHub and production status separately.</li>
+</ul>
+</section>
+</main>
+<script>
+const assignment = document.querySelector('blockquote');
+const feedback = document.querySelector('#feedback');
+document.querySelector('#copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(assignment.innerText);
+    feedback.textContent = 'Copied';
+  } catch {
+    // Local file URLs may lack clipboard permission.
+    const range = document.createRange();
+    range.selectNodeContents(assignment);
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    feedback.textContent = 'Text selected. Press ⌘C or Ctrl+C.';
+  }
+};
+
+const examples = document.querySelector('#examples');
+const figures = examples.querySelectorAll('figure');
+for (const group of examples.querySelectorAll('.tabs')) {
+  const buttons = group.querySelectorAll('button');
+  for (const button of buttons) {
+    button.onclick = () => {
+      buttons.forEach(item => item.setAttribute('aria-pressed', item === button));
+      if (button.dataset.mode) {
+        examples.dataset.display = button.dataset.mode;
+      } else {
+        figures.forEach((figure, i) => figure.hidden = i !== Number(button.dataset.idx));
+      }
+    };
+  }
+}
+
+for (const item of document.querySelectorAll('input[type="checkbox"]')) {
+  item.disabled = false;
+  item.setAttribute('aria-label', item.parentElement.innerText.trim());
+}
+</script>
+</html>

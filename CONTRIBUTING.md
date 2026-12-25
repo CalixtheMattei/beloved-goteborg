@@ -22,6 +22,8 @@ If port 8787 is busy, use `PORT=8788 node server.mjs` in a POSIX shell and open 
 
 ## Where to edit
 
+For a visual change, start with the [buildings and streets guide](docs/realism.md). It includes a sample assignment at Valand, three before-and-after comparisons and a checklist for reviewing the ride in motion.
+
 | Area | Files and conventions |
 | --- | --- |
 | Browser | [HTML](dist/index.html) loads [main.js](dist/main.js), which handles camera, controls, animation and ride links. [activities.js](dist/activities.js) holds the side trips. |

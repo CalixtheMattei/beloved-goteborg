@@ -47,6 +47,7 @@ Göteborgs Stad’s elevation measurements, roof outlines and aerial imagery giv
 | How a tram follows the track and stops at a platform | [Route geometry and sources](ROUTES.md) · [Vehicle motion](dist/transit.js) |
 | The M33 tram, electric buses and river ferries | [Tram model](dist/m33.js) · [Bus and ferry models](dist/fleet.js) |
 | Karlatornet, Poseidon and reflections on the river | [Tower](dist/karlatornet.js) · [Squares](dist/squares.js) · [Water](dist/river.js) |
+| Improving a street from a passenger’s perspective | [Buildings and streets guide with before-and-after views](docs/realism.md) |
 | Adding a photo to a specific building | [Find a wall and align a photograph](docs/facades.md) |
 | Connecting your own Västtrafik account | [Optional operator setup and data limits](docs/operator.md) |
 
